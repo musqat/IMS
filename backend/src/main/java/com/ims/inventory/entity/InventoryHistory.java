@@ -8,7 +8,11 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "inventory_histories")
+@Table(
+        name = "inventory_histories",
+        // 창고 기간 이력 조회의 재고별 기간 범위
+        indexes = @Index(name = "idx_inventory_histories_inventory_created", columnList = "inventory_id, created_at")
+)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor

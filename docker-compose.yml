@@ -61,7 +61,7 @@ services:
     depends_on:
       - backend
 
-  # 동시성 테스트 전용 Postgres
+  # 동시성 · 실행 계획 테스트 전용 Postgres
   # ddl-auto가 create-drop이라 개발용 postgres(5432)를 쓰면 스키마가 날아간다.
   #
   #   docker compose up -d pgtest
