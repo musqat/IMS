@@ -77,7 +77,12 @@ public enum ErrorCode {
     SETTLEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 결산 기록입니다."),
 
     // 의존성
-    DEPENDENCY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "데이터베이스 또는 캐시에 연결할 수 없습니다.");
+    DEPENDENCY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "데이터베이스 또는 캐시에 연결할 수 없습니다."),
+
+    // 멱등성
+    INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "요청 키가 너무 깁니다."),
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "이미 다른 요청에 쓴 요청 키입니다."),
+    IDEMPOTENCY_RESPONSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "요청 결과를 처리하지 못했습니다.");
 
     private final HttpStatus status;
     private final String message;
