@@ -1,5 +1,6 @@
 package com.ims.global.config;
 
+import com.ims.global.idempotency.IdempotencyGuard;
 import com.ims.production.entity.ProductionRecord;
 import com.ims.production.entity.ProductionStatus;
 import com.ims.production.entity.Settlement;
@@ -21,10 +22,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 자정 결산 배치 설정
+ * 자정 배치 설정 — 결산 뒤 보관 기간 지난 요청 키 삭제
  */
 @Slf4j
 @Configuration
@@ -35,6 +37,7 @@ public class SettlementJobConfig {
     private final PlatformTransactionManager transactionManager;
     private final ProductionRepository productionRepository;
     private final SettlementService settlementService;
+    private final IdempotencyGuard idempotencyGuard;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -43,6 +46,7 @@ public class SettlementJobConfig {
     public Job settlementJob() {
         return new JobBuilder("settlementJob", jobRepository)
                 .start(settlementStep())
+                .next(idempotencyCleanupStep())
                 .build();
     }
 
@@ -54,11 +58,26 @@ public class SettlementJobConfig {
     }
 
     /**
+     * 요청 키 정리
+     * - 결산 실패 시 생략. 같은 날 재실행 때 함께 실행
+     */
+    @Bean
+    public Step idempotencyCleanupStep() {
+        return new StepBuilder("idempotencyCleanupStep", jobRepository)
+                .tasklet((contribution, chunkContext) -> {
+                    int deleted = idempotencyGuard.purgeExpired(LocalDateTime.now());
+                    log.info("[요청 키 정리] 보관 기간이 지난 키 {}건 삭제", deleted);
+                    return RepeatStatus.FINISHED;
+                }, transactionManager)
+                .build();
+    }
+
+    /**
      * 결산 Tasklet
      * - 레코드 단위로 예외를 격리한다. REQUIRES_NEW는 롤백만 분리할 뿐
      *   루프가 계속 도는 것까지 보장하지 않는다
      * - 실패 건이 있으면 마지막에 예외를 던져 Step을 실패로 끝낸다.
-     *   예외처리를 안하면 JobInstance가 완료 처리되어 같은 날 재실행이 막히기 때문
+     *   던지지 않으면 JobInstance가 완료로 남아 같은 날 재실행이 막힌다
      */
     @Bean
     @StepScope

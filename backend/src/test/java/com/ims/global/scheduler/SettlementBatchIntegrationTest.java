@@ -1,5 +1,7 @@
 package com.ims.global.scheduler;
 
+import com.ims.global.idempotency.IdempotencyRecord;
+import com.ims.global.idempotency.IdempotencyRecordRepository;
 import com.ims.inventory.entity.Inventory;
 import com.ims.inventory.repository.InventoryHistoryRepository;
 import com.ims.inventory.repository.InventoryRepository;
@@ -29,8 +31,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -55,6 +60,8 @@ class SettlementBatchIntegrationTest {
     @Autowired BomRepository bomRepository;
     @Autowired UserRepository userRepository;
     @Autowired WarehouseRepository warehouseRepository;
+    @Autowired IdempotencyRecordRepository idempotencyRecordRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
 
     private User owner;
     private Warehouse warehouse;
@@ -63,6 +70,7 @@ class SettlementBatchIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        idempotencyRecordRepository.deleteAll();
         settlementRepository.deleteAll();
         productionRepository.deleteAll();
         inventoryHistoryRepository.deleteAll();
@@ -149,5 +157,23 @@ class SettlementBatchIntegrationTest {
         // then: 순환 참조로 BOM 탐색 실패 → FAILED
         assertThat(settlementRepository.findByProductionRecordId(record.getId()).get().getResult())
                 .isEqualTo(SettlementResult.FAILED);
+    }
+
+    @Test
+    @DisplayName("배치 실행 - 결산 뒤 보관 기간 지난 요청 키 삭제")
+    void batch_purgesExpiredIdempotencyKeys() throws Exception {
+        // given: 이틀 전에 쓴 요청 키
+        idempotencyRecordRepository.save(IdempotencyRecord.start(owner.getId(), "old-key", "/api/v1/test"));
+        jdbcTemplate.update("UPDATE idempotency_records SET created_at = ?", LocalDateTime.now().minusDays(2));
+
+        // when
+        JobParameters params = new JobParametersBuilder()
+                .addLong("time", System.currentTimeMillis() + 3)
+                .toJobParameters();
+        JobExecution execution = jobLauncher.run(settlementJob, params);
+
+        // then
+        assertThat(execution.getStatus().isUnsuccessful()).isFalse();
+        assertThat(idempotencyRecordRepository.count()).isZero();
     }
 }

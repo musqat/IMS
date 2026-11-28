@@ -8,8 +8,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -26,6 +29,9 @@ public class IdempotencyGuard {
 
     public static final String HEADER = "Idempotency-Key";
     static final int MAX_KEY_LENGTH = 100;
+
+    /** 키 보관 기간. 한참 뒤 재요청까지 포함 */
+    static final Duration RETENTION = Duration.ofHours(24);
 
     private final IdempotencyRecordRepository repository;
     private final TransactionTemplate transactionTemplate;
@@ -70,6 +76,12 @@ public class IdempotencyGuard {
             // 먼저 커밋된 같은 키의 응답 반환. 키가 없으면 처리 쪽 제약 위반
             return findReplay(userId, key, endpoint, type).orElseThrow(() -> e);
         }
+    }
+
+    /** 보관 기간이 지난 키 삭제. 삭제 건수 반환 */
+    @Transactional
+    public int purgeExpired(LocalDateTime now) {
+        return repository.deleteAllCreatedBefore(now.minus(RETENTION));
     }
 
     /** 저장된 응답. 같은 키를 다른 경로에 쓰면 예외 */

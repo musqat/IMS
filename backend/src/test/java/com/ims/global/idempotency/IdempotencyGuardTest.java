@@ -9,9 +9,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -37,6 +39,7 @@ class IdempotencyGuardTest {
 
     @Autowired IdempotencyGuard guard;
     @Autowired IdempotencyRecordRepository repository;
+    @Autowired JdbcTemplate jdbcTemplate;
 
     private static final Long USER = 1L;
     private static final String ENDPOINT = "/api/v1/warehouses/1/inventories/1/out";
@@ -178,6 +181,30 @@ class IdempotencyGuardTest {
         assertThat(second).isEqualTo(first);
     }
 
+
+    @Test
+    @DisplayName("보관 기간 24시간 지난 키만 삭제")
+    void purgeExpired_deletesOnlyOldKeys() {
+        // given - 25시간 전 키 하나, 23시간 전 키 하나
+        guard.run(USER, "old", ENDPOINT, Result.class, this::process);
+        guard.run(USER, "recent", ENDPOINT, Result.class, this::process);
+        LocalDateTime now = LocalDateTime.now();
+        age("old", now.minusHours(25));
+        age("recent", now.minusHours(23));
+
+        // when
+        int deleted = guard.purgeExpired(now);
+
+        // then
+        assertThat(deleted).isEqualTo(1);
+        assertThat(repository.findByUserIdAndKey(USER, "old")).isEmpty();
+        assertThat(repository.findByUserIdAndKey(USER, "recent")).isPresent();
+    }
+
+    /** 감사 기능이 정한 생성 시각의 SQL 조정 */
+    private void age(String key, LocalDateTime createdAt) {
+        jdbcTemplate.update("UPDATE idempotency_records SET created_at = ? WHERE idempotency_key = ?", createdAt, key);
+    }
     private static void await(CountDownLatch latch) {
         try {
             latch.await(5, TimeUnit.SECONDS);
