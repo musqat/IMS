@@ -9,7 +9,11 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "production_records")
+@Table(
+        name = "production_records",
+        // 자정 배치의 PENDING 대상 조회
+        indexes = @Index(name = "idx_production_records_status", columnList = "status")
+)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor

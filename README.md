@@ -177,7 +177,7 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **430개 테스트** — 백엔드 361 · 프론트 단위 51 · E2E 18.
+TDD로 개발. 총 **432개 테스트** — 백엔드 363 · 프론트 단위 51 · E2E 18.
 백엔드는 JaCoCo 기준 **라인 94.0% / 브랜치 87.4%**
 
 <details>
@@ -193,6 +193,7 @@ TDD로 개발. 총 **430개 테스트** — 백엔드 361 · 프론트 단위 51
 | 배치 통합 | @SpringBootTest | PENDING → SETTLED 전체 플로우, ANOMALY 처리 |
 | Security | Spring Security Test | JWT 필터 분기, 미인증 401, 권한 없음 403 |
 | 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update |
+| 실행 계획 | 실제 PostgreSQL | 조회 패턴 인덱스가 대량 데이터에서 Seq Scan을 피하는지 |
 | 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책 |
 | 화면 흐름 | Playwright | 로그인·권한·공유 창고·초대 수락을 브라우저로 |
 | 쿼리 수 | Hibernate Statistics | 데이터가 늘어도 쿼리 수가 늘지 않는지 |
@@ -300,7 +301,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (361개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (363개)
 │
 ├── frontend/
 │   └── app/

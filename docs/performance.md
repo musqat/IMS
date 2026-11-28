@@ -13,6 +13,7 @@
 - [최대 생산량 — BOM 부품 30개에 5개](#최대-생산량--bom-부품-30개에-5개)
 - [결산 배치 — 건당 12개, 부품마다 2개](#결산-배치--건당-12개-부품마다-2개)
 - [고정을 확인하는 방법](#고정을-확인하는-방법)
+- [인덱스 — 실행 계획에서 Seq Scan을 뺐다](#인덱스--실행-계획에서-seq-scan을-뺐다)
 - [안 잰 것](#안-잰-것)
 
 <br>
@@ -156,6 +157,36 @@ assertThat(withFiftyItems).isEqualTo(withFiveItems);
 
 <br>
 
+## 인덱스 — 실행 계획에서 Seq Scan을 뺐다
+
+`@Index`가 코드 전체에 0건이었다. UK와 PK만 인덱스 역할을 했다. Postgres는 FK 컬럼에
+인덱스를 만들지 않아 `inventory_histories.inventory_id`도 인덱스가 없었다.
+
+H2는 플래너가 달라 실제 Postgres(pgtest 컨테이너)에서 쟀다. 운영 규모를 흉내 내 데이터를 넣었다.
+
+- 창고 20개 × 품목 50개 = 재고 1,000행, 재고마다 이력 200건 = **이력 20만 건**
+- 생산 기록 **10만 건** 중 PENDING 50건. 결산이 쌓이면 대부분 SETTLED다
+
+| 쿼리 | 인덱스 전 | 인덱스 후 |
+|---|---|---|
+| 창고 기간 이력 (소진 예측 · 내보내기) | Parallel Seq Scan, **18.8ms** | Bitmap Index Scan, **1.8ms** |
+| 배치 대상 PENDING 조회 | Seq Scan으로 99,950행 버림, **4.7ms** | Index Scan, **0.17ms** |
+
+| 엔티티 | 인덱스 |
+|---|---|
+| `InventoryHistory` | `inventory_id, created_at` |
+| `ProductionRecord` | `status` |
+
+시간은 같은 컨테이너에서 한 번씩 잰 값이라 절대값보다 계획이 바뀐 게 요점이다.
+`QueryPlanTest`가 `EXPLAIN ANALYZE` 결과에 인덱스 이름이 있고 해당 테이블의 Seq Scan이
+없는지 단언한다. 인덱스 선언을 빼고 돌린 것이 위 "인덱스 전" 값이고, 그때 테스트가 실패했다.
+
+운영 적용 때 주의할 점이 하나 있다. `ddl-auto: update`가 `CREATE INDEX`를 내는데
+Postgres는 그동안 그 테이블의 쓰기를 막는다. Hibernate는 `CONCURRENTLY`를 쓰지 않는다.
+데모 규모에서는 순간이다.
+
+<br>
+
 ## 안 잰 것
 
 **응답 시간** — 무료 인스턴스에 올라가 있어 콜드 스타트와 CPU 공유로 값이 흔들린다.
@@ -163,9 +194,6 @@ assertThat(withFiftyItems).isEqualTo(withFiveItems);
 
 **부하** — 동시 사용자를 늘려가며 재지 않았다. 데모 규모라 부하가 병목이 되는 지점까지
 가지 않는다.
-
-**인덱스** — 복합 유니크 제약이 인덱스 역할을 하지만 실행 계획을 따로 보지 않았다.
-`EXPLAIN`으로 확인한 기록이 없다.
 
 **JVM 메모리는 쟀다.** `docker run -m 512m`에서 힙 360MB, 기동 5.3초, 부하 후
 311MB/512MB, OOM 없음. `-XX:MaxRAMPercentage=70`을 이미지에 넣어 확인한 값이다.
