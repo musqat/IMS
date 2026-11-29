@@ -3,6 +3,7 @@ package com.ims.inventory.controller;
 import com.ims.global.common.ApiResponse;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.global.idempotency.IdempotencyGuard;
 import com.ims.inventory.dto.request.InventoryCreateRequest;
 import com.ims.inventory.dto.response.InventoryExportRow;
 import com.ims.inventory.dto.request.AdjustRequest;
@@ -16,6 +17,7 @@ import com.ims.inventory.dto.response.ShortageItemResponse;
 import com.ims.inventory.dto.response.StockDepletionResponse;
 import com.ims.inventory.service.InventoryService;
 import com.ims.inventory.entity.InventoryHistoryType;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -35,15 +37,19 @@ import java.util.List;
 public class InventoryController {
 
     private final InventoryService inventoryService;
+    private final IdempotencyGuard idempotencyGuard;
 
     /** 재고 항목 등록 */
     @PostMapping
     public ResponseEntity<ApiResponse<InventoryResponse>> createInventory(
             @PathVariable Long warehouseId,
             @RequestBody @Valid InventoryCreateRequest request,
+            @RequestHeader(value = IdempotencyGuard.HEADER, required = false) String idempotencyKey,
+            HttpServletRequest httpRequest,
             @AuthenticationPrincipal Long userId) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(inventoryService.createInventory(userId, warehouseId, request)));
+        InventoryResponse response = idempotencyGuard.run(userId, idempotencyKey, httpRequest.getRequestURI(), request,
+                InventoryResponse.class, () -> inventoryService.createInventory(userId, warehouseId, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 
     /** 입고 */
@@ -52,8 +58,11 @@ public class InventoryController {
             @PathVariable Long warehouseId,
             @PathVariable Long itemId,
             @RequestBody @Valid InboundRequest request,
+            @RequestHeader(value = IdempotencyGuard.HEADER, required = false) String idempotencyKey,
+            HttpServletRequest httpRequest,
             @AuthenticationPrincipal Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(inventoryService.adjustIn(userId, warehouseId, itemId, request)));
+        return ResponseEntity.ok(ApiResponse.success(idempotencyGuard.run(userId, idempotencyKey, httpRequest.getRequestURI(), request,
+                InventoryResponse.class, () -> inventoryService.adjustIn(userId, warehouseId, itemId, request))));
     }
 
     /** 출고 */
@@ -62,8 +71,11 @@ public class InventoryController {
             @PathVariable Long warehouseId,
             @PathVariable Long itemId,
             @RequestBody @Valid OutboundRequest request,
+            @RequestHeader(value = IdempotencyGuard.HEADER, required = false) String idempotencyKey,
+            HttpServletRequest httpRequest,
             @AuthenticationPrincipal Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(inventoryService.adjustOut(userId, warehouseId, itemId, request)));
+        return ResponseEntity.ok(ApiResponse.success(idempotencyGuard.run(userId, idempotencyKey, httpRequest.getRequestURI(), request,
+                InventoryResponse.class, () -> inventoryService.adjustOut(userId, warehouseId, itemId, request))));
     }
 
     /** 절대값 보정 */
@@ -72,8 +84,11 @@ public class InventoryController {
             @PathVariable Long warehouseId,
             @PathVariable Long itemId,
             @RequestBody @Valid AdjustRequest request,
+            @RequestHeader(value = IdempotencyGuard.HEADER, required = false) String idempotencyKey,
+            HttpServletRequest httpRequest,
             @AuthenticationPrincipal Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(inventoryService.adjust(userId, warehouseId, itemId, request)));
+        return ResponseEntity.ok(ApiResponse.success(idempotencyGuard.run(userId, idempotencyKey, httpRequest.getRequestURI(), request,
+                InventoryResponse.class, () -> inventoryService.adjust(userId, warehouseId, itemId, request))));
     }
 
     /** 재고 목록 조회 (페이지네이션 + 검색) */

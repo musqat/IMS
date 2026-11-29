@@ -163,7 +163,7 @@ class SettlementBatchIntegrationTest {
     @DisplayName("배치 실행 - 결산 뒤 보관 기간 지난 요청 키 삭제")
     void batch_purgesExpiredIdempotencyKeys() throws Exception {
         // given: 이틀 전에 쓴 요청 키
-        idempotencyRecordRepository.save(IdempotencyRecord.start(owner.getId(), "old-key", "/api/v1/test"));
+        idempotencyRecordRepository.save(IdempotencyRecord.start(owner.getId(), "old-key", "/api/v1/test", "hash"));
         jdbcTemplate.update("UPDATE idempotency_records SET created_at = ?", LocalDateTime.now().minusDays(2));
 
         // when
