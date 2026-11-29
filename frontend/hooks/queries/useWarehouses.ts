@@ -9,6 +9,7 @@ export const warehouseKeys = {
   detail: (id: number) => [...warehouseKeys.all(), 'detail', id] as const,
   shared: () => [...warehouseKeys.all(), 'shared'] as const,
   inactive: () => [...warehouseKeys.all(), 'inactive'] as const,
+  shareHistory: (id: number) => [...warehouseKeys.all(), 'shareHistory', id] as const,
 };
 
 export function useWarehouses() {
@@ -20,6 +21,13 @@ export function useWarehouse(id: number) {
     queryKey: warehouseKeys.detail(id),
     queryFn: () => warehouseApi.getOne(id),
     enabled: !!id,
+  });
+}
+
+export function useShareHistory(warehouseId: number) {
+  return useQuery({
+    queryKey: warehouseKeys.shareHistory(warehouseId),
+    queryFn: () => warehouseApi.getShareHistory(warehouseId),
   });
 }
 
@@ -38,7 +46,7 @@ export function warehouseLabel(w: AccessibleWarehouse): string {
 /**
  * 소유 창고 + 공유받은 창고를 한 목록으로 반환한다.
  * 조회·분석 화면은 두 종류를 구분할 이유가 없으므로 여기서 합친다.
- * 쓰기 화면은 permission을 보고 분기해야 한다.
+ * 쓰기 화면은 permission을 보고 분기한다.
  */
 export function useAccessibleWarehouses() {
   const ownedQuery = useWarehouses();

@@ -1,5 +1,5 @@
 import { apiClient, unwrapAs } from './client';
-import type { WarehouseResponse, WarehouseShareResponse } from '../types';
+import type { WarehouseResponse, WarehouseShareHistoryResponse, WarehouseShareResponse } from '../types';
 
 export const warehouseApi = {
   getList: (): Promise<WarehouseResponse[]> =>
@@ -30,6 +30,10 @@ export const warehouseApi = {
 
   share: (warehouseId: number, companyCode: string, permission: 'VIEW' | 'FULL'): Promise<WarehouseShareResponse> =>
     apiClient.post(`/warehouses/${warehouseId}/shares`, { companyCode, permission }).then(unwrapAs<WarehouseShareResponse>()),
+
+  /** 공유 권한 변경 이력 (소유자 전용, 최근 50건) */
+  getShareHistory: (warehouseId: number): Promise<WarehouseShareHistoryResponse[]> =>
+    apiClient.get(`/warehouses/${warehouseId}/shares/history`).then(unwrapAs<WarehouseShareHistoryResponse[]>()),
 
   revokeShare: (warehouseId: number, companyCode: string): Promise<void> =>
     apiClient.delete(`/warehouses/${warehouseId}/shares`, { params: { companyCode } }).then(unwrapAs<void>()),
