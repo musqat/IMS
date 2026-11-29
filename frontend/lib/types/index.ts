@@ -43,6 +43,7 @@ export interface PartnershipResponse {
   id: number;
   mainId: number;
   mainCompanyName: string;
+  mainCompanyCode: string;
   subId: number;
   subCompanyName: string;
   subCompanyCode: string;
@@ -73,6 +74,7 @@ export interface WarehouseShareResponse {
   ownerCompanyName: string;
   sharedWithId: number;
   sharedWithCompanyName: string;
+  sharedWithCompanyCode: string;
   permission: 'VIEW' | 'FULL';
 }
 

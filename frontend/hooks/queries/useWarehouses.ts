@@ -9,6 +9,7 @@ export const warehouseKeys = {
   detail: (id: number) => [...warehouseKeys.all(), 'detail', id] as const,
   shared: () => [...warehouseKeys.all(), 'shared'] as const,
   inactive: () => [...warehouseKeys.all(), 'inactive'] as const,
+  shares: (id: number) => [...warehouseKeys.all(), 'shares', id] as const,
   shareHistory: (id: number) => [...warehouseKeys.all(), 'shareHistory', id] as const,
 };
 
@@ -21,6 +22,13 @@ export function useWarehouse(id: number) {
     queryKey: warehouseKeys.detail(id),
     queryFn: () => warehouseApi.getOne(id),
     enabled: !!id,
+  });
+}
+
+export function useWarehouseShares(warehouseId: number) {
+  return useQuery({
+    queryKey: warehouseKeys.shares(warehouseId),
+    queryFn: () => warehouseApi.getShares(warehouseId),
   });
 }
 

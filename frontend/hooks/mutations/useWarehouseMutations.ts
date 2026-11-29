@@ -57,12 +57,31 @@ export function useShareWarehouse() {
       permission: 'VIEW' | 'FULL';
     }) => warehouseApi.share(warehouseId, companyCode, permission),
     onSuccess: (_, { warehouseId }) => {
-      qc.invalidateQueries({ queryKey: warehouseKeys.shared() });
-      qc.invalidateQueries({ queryKey: warehouseKeys.shareHistory(warehouseId) });
+      invalidateShares(qc, warehouseId);
       toast.success('창고가 공유되었습니다.');
     },
     onError: (error) => toast.error(getApiError(error, '공유에 실패했습니다.')),
   });
+}
+
+export function useRevokeShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ warehouseId, companyCode }: { warehouseId: number; companyCode: string }) =>
+      warehouseApi.revokeShare(warehouseId, companyCode),
+    onSuccess: (_, { warehouseId }) => {
+      invalidateShares(qc, warehouseId);
+      toast.success('공유를 회수했습니다.');
+    },
+    onError: (error) => toast.error(getApiError(error, '공유 회수에 실패했습니다.')),
+  });
+}
+
+/** 공유를 바꾼 뒤 현재 목록 · 이력 · 공유받은 목록 무효화 */
+function invalidateShares(qc: ReturnType<typeof useQueryClient>, warehouseId: number) {
+  qc.invalidateQueries({ queryKey: warehouseKeys.shared() });
+  qc.invalidateQueries({ queryKey: warehouseKeys.shares(warehouseId) });
+  qc.invalidateQueries({ queryKey: warehouseKeys.shareHistory(warehouseId) });
 }
 
 /**
