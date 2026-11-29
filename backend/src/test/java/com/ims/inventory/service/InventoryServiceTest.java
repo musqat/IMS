@@ -464,7 +464,7 @@ class InventoryServiceTest {
                 inventoryService.calcMaxProducible(sharedUserId, warehouse.getId(), itemBike.getId());
 
         // then: 호출자(999L) 소유 품목을 찾으면 안 된다. 창고 재고에서 품목을 찾고
-        //       BOM은 그 품목의 소유자(1L) 기준으로 조회해야 한다
+        //       BOM은 그 품목의 소유자(1L) 기준으로 조회
         then(domainValidator).should(never()).getOwnedItem(eq(sharedUserId), any());
         then(bomService).should().getFullBomTree(itemBike.getId(), owner.getId());
         assertThat(result.maxQuantity()).isEqualTo(50);
@@ -499,7 +499,7 @@ class InventoryServiceTest {
     }
 
     // ===================== 쓰기 권한 =====================
-    // 재고 변경은 소유자 전용이 아니라 FULL 권한 공유자도 가능해야 한다.
+    // 재고 변경은 소유자 전용이 아니라 FULL 권한 공유자도 가능
     // 소유자 전용 검증(getOwnedWarehouse)을 쓰면 FULL 권한이 VIEW와 같아진다.
 
     @Test
@@ -615,7 +615,7 @@ class InventoryServiceTest {
         MaxProducibleResponse result =
                 inventoryService.calcMaxProducible(owner.getId(), distWarehouse.getId(), itemBike.getId());
 
-        // then: BOM은 창고 소유자(999L)가 아니라 품목 소유자(1L) 기준으로 조회해야 한다
+        // then: BOM 조회 기준은 창고 소유자(999L)가 아니라 품목 소유자(1L)
         then(bomService).should().getFullBomTree(itemBike.getId(), owner.getId());
         then(bomService).should(never()).getFullBomTree(any(), eq(warehouseOwner.getId()));
         assertThat(result.maxQuantity()).isEqualTo(50);
@@ -653,6 +653,40 @@ class InventoryServiceTest {
         // then: 창고 소유자에게 완성품이 없어도 조용히 0건이 되면 안 된다
         assertThat(result).hasSize(1);
         assertThat(result.get(0).itemId()).isEqualTo(itemBike.getId());
+    }
+
+    // ===================== 창고 이력 내보내기 =====================
+
+    @Test
+    @DisplayName("창고 이력 - 종류를 빼면 네 종류 전부로 조회")
+    void getWarehouseHistory_noTypes_queriesAllTypes() {
+        // given
+        LocalDate day = LocalDate.of(2026, 11, 30);
+        given(warehouseShareService.checkViewAccess(owner.getId(), warehouse.getId())).willReturn(warehouse);
+
+        // when
+        inventoryService.getWarehouseHistory(owner.getId(), warehouse.getId(), null, day, day);
+        inventoryService.getWarehouseHistory(owner.getId(), warehouse.getId(), List.of(), day, day);
+
+        // then
+        verify(inventoryHistoryRepository, times(2)).findAllByInventory_WarehouseIdAndTypeInAndCreatedAtBetween(
+                eq(warehouse.getId()), eq(List.of(InventoryHistoryType.values())), any(), any());
+    }
+
+    @Test
+    @DisplayName("창고 이력 - 종류를 주면 그 종류만 조회")
+    void getWarehouseHistory_withTypes_queriesGivenTypes() {
+        // given
+        LocalDate day = LocalDate.of(2026, 11, 30);
+        given(warehouseShareService.checkViewAccess(owner.getId(), warehouse.getId())).willReturn(warehouse);
+
+        // when
+        inventoryService.getWarehouseHistory(owner.getId(), warehouse.getId(),
+                List.of(InventoryHistoryType.IN), day, day);
+
+        // then
+        verify(inventoryHistoryRepository).findAllByInventory_WarehouseIdAndTypeInAndCreatedAtBetween(
+                eq(warehouse.getId()), eq(List.of(InventoryHistoryType.IN)), any(), any());
     }
 
     // ===================== 재고 소진 예측 =====================
