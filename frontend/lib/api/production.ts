@@ -1,4 +1,5 @@
 import { apiClient, unwrapAs } from './client';
+import { withIdempotencyKey } from './idempotency';
 import type { ProductionCounts, ProductionResponse, ProductionStatus, SettlementResult, Page } from '../types';
 
 export const productionApi = {
@@ -17,8 +18,8 @@ export const productionApi = {
       params: { page, size },
     }).then(unwrapAs<Page<ProductionResponse>>()),
 
-  create: (warehouseId: number, itemId: number, quantity: number): Promise<ProductionResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/productions`, { itemId, quantity }).then(unwrapAs<ProductionResponse>()),
+  create: (warehouseId: number, itemId: number, quantity: number, idempotencyKey?: string): Promise<ProductionResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/productions`, { itemId, quantity }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<ProductionResponse>()),
 
   cancel: (warehouseId: number, recordId: number): Promise<void> =>
     apiClient.delete(`/warehouses/${warehouseId}/productions/${recordId}`).then(unwrapAs<void>()),
