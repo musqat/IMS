@@ -172,7 +172,8 @@ BOM은 ITEM 간 셀프 조인으로 다단계 구조를 구성합니다.
 ```
 
 레코드별 독립 트랜잭션 (`REQUIRES_NEW`). 한 건 실패가 다른 결산을 롤백하지 않음.  
-BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
+BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.  
+부품 재고는 재고 ID 순으로 잠가, 겹치는 부품을 쓰는 두 결산이 교착에 빠지지 않습니다.
 
 `Settlement`를 별도 엔티티로 분리한 이유: **결산 로직을 생산 기록 없이 독립 단위 테스트로 검증**하기 위해.  
 부품 재고 부족 시 `anomalyDetail`에 품목별 필요량 · 현재 재고를 JSON으로 기록합니다.
@@ -199,7 +200,7 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **508개 테스트** — 백엔드 419 · 프론트 단위 70 · E2E 19.
+TDD로 개발. 총 **509개 테스트** — 백엔드 420 · 프론트 단위 70 · E2E 19.
 백엔드는 JaCoCo 기준 **라인 94.9% / 브랜치 88.7%**
 
 <details>
@@ -214,7 +215,7 @@ TDD로 개발. 총 **508개 테스트** — 백엔드 419 · 프론트 단위 70
 | Repository 슬라이스 | @DataJpaTest | BOM 다단계 조회, 재고 집계 쿼리 |
 | 배치 통합 | @SpringBootTest | PENDING → SETTLED 전체 플로우, ANOMALY 처리 |
 | Security | Spring Security Test | JWT 필터 분기, 미인증 401, 권한 없음 403 |
-| 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update, 같은 요청 키의 동시 도착 |
+| 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update, 같은 요청 키의 동시 도착, 결산의 락 순서 |
 | 멱등성 | MockMvc + H2 | 같은 요청 키로 다시 보내면 재고가 한 번만 움직이는지 |
 | 실행 계획 | 실제 PostgreSQL | 조회 패턴 인덱스가 대량 데이터에서 Seq Scan을 피하는지 |
 | 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책, 렌더 예외 경계, 요청 키 |
@@ -324,7 +325,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (419개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (420개)
 │
 ├── frontend/
 │   └── app/

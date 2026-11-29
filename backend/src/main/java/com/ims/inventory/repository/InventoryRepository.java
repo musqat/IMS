@@ -44,9 +44,10 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long>, Jpa
     /**
      * 결산용 비관적 락 일괄 조회
      * - 동시 결산 요청 시 재고 음수 방지
+     * - 재고 ID 순으로 잠금. 겹치는 부품을 잠그는 두 결산의 교착 방지
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT i FROM Inventory i WHERE i.warehouse.id = :warehouseId AND i.item.id IN :itemIds")
+    @Query("SELECT i FROM Inventory i WHERE i.warehouse.id = :warehouseId AND i.item.id IN :itemIds ORDER BY i.id")
     List<Inventory> findAllByWarehouseIdAndItemIdInForUpdate(
             @Param("warehouseId") Long warehouseId,
             @Param("itemIds") List<Long> itemIds);

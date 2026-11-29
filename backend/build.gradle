@@ -70,6 +70,7 @@ tasks.register('concurrencyTestPg', Test) {
 		includeTestsMatching '*InventoryConcurrencyTest*'
 		includeTestsMatching '*QueryPlanTest*'
 		includeTestsMatching '*InventoryIdempotencyTest*'
+		includeTestsMatching '*SettlementLockOrderTest*'
 	}
 
 	environment 'TEST_DB_URL', 'jdbc:postgresql://localhost:5442/ims'
