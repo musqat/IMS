@@ -8,6 +8,7 @@ import com.ims.global.security.JwtProvider;
 import com.ims.warehouse.dto.request.ShareRequest;
 import com.ims.warehouse.dto.request.WarehouseCreateRequest;
 import com.ims.warehouse.dto.response.WarehouseResponse;
+import com.ims.warehouse.dto.response.WarehouseShareHistoryResponse;
 import com.ims.warehouse.dto.response.WarehouseShareResponse;
 import com.ims.warehouse.entity.WarehouseShare.SharePermission;
 import com.ims.warehouse.service.WarehouseService;
@@ -194,5 +195,35 @@ class WarehouseControllerTest {
                         .with(authentication(auth(2L))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].warehouseName").value("서울 창고"));
+    }
+
+    @Test
+    @DisplayName("공유 이력 조회 성공 - 200 OK")
+    void getShareHistory_success() throws Exception {
+        // given
+        WarehouseShareHistoryResponse history = new WarehouseShareHistoryResponse(
+                7L, "B사", "2000000001", "GRANT", "VIEW", "테스트회사", LocalDateTime.now());
+        given(warehouseShareService.getShareHistory(1L, 1L)).willReturn(List.of(history));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/shares/history")
+                        .with(authentication(auth(1L))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].action").value("GRANT"))
+                .andExpect(jsonPath("$.data[0].targetCompanyName").value("B사"));
+    }
+
+    @Test
+    @DisplayName("공유 이력 조회 실패 - 소유자가 아니면 403")
+    void getShareHistory_notOwner() throws Exception {
+        // given
+        given(warehouseShareService.getShareHistory(2L, 1L))
+                .willThrow(new ImsException(ErrorCode.WAREHOUSE_NOT_OWNED));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/shares/history")
+                        .with(authentication(auth(2L))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("WAREHOUSE_NOT_OWNED"));
     }
 }

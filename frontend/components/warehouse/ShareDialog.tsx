@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { useShareWarehouse } from '@/hooks/mutations/useWarehouseMutations';
 import { useSubPartnerships } from '@/hooks/queries/usePartnerships';
 import { cn } from '@/lib/utils';
+import { ShareHistoryList } from './ShareHistoryList';
 
 interface Props {
   open: boolean;
@@ -80,6 +81,10 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
             <Button type="submit" disabled={isPending || !companyCode}>공유</Button>
           </DialogFooter>
         </form>
+        <div className="space-y-2 border-t border-stone-100 pt-3">
+          <p className="text-xs font-medium text-stone-500">변경 이력</p>
+          <ShareHistoryList warehouseId={warehouseId} />
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -76,6 +76,20 @@ export interface WarehouseShareResponse {
   permission: 'VIEW' | 'FULL';
 }
 
+/** 공유 권한 변경 종류. PARTNERSHIP_ENDED는 파트너 해제로 함께 회수된 경우 */
+export type ShareAction = 'GRANT' | 'CHANGE' | 'REVOKE' | 'PARTNERSHIP_ENDED';
+
+export interface WarehouseShareHistoryResponse {
+  id: number;
+  targetCompanyName: string;
+  targetCompanyCode: string;
+  action: ShareAction;
+  /** 부여 · 변경은 새 권한, 회수는 잃은 권한 */
+  permission: 'VIEW' | 'FULL';
+  actorCompanyName: string;
+  createdAt: string;
+}
+
 export type ItemType = 'PRODUCT' | 'SEMI' | 'PART';
 
 export interface InventoryResponse {

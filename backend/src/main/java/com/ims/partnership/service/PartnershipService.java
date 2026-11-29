@@ -2,6 +2,7 @@ package com.ims.partnership.service;
 
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.global.support.ShareHistoryWriter;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.dto.response.PartnershipResponse;
@@ -10,6 +11,7 @@ import com.ims.partnership.entity.Partnership.PartnershipStatus;
 import com.ims.partnership.repository.PartnershipRepository;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
+import com.ims.warehouse.entity.WarehouseShareHistory.ShareAction;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ public class PartnershipService {
     private final PartnershipRepository partnershipRepository;
     private final UserRepository userRepository;
     private final WarehouseShareRepository warehouseShareRepository;
+    private final ShareHistoryWriter shareHistoryWriter;
 
     /** 초대 링크 유효 기간. 오래된 링크가 언제든 수락되는 것을 막는다 */
     private static final int INVITE_VALID_DAYS = 7;
@@ -219,10 +222,20 @@ public class PartnershipService {
 
         Long mainUserId = partnership.getMain().getId();
         Long subUserId  = partnership.getSub().getId();
+        User actor = partnership.getMain().getId().equals(userId) ? partnership.getMain() : partnership.getSub();
         partnershipRepository.delete(partnership);
         // 파트너십 해제 시 양방향 창고 공유도 함께 정리
+        recordEndedShares(mainUserId, subUserId, actor);
+        recordEndedShares(subUserId, mainUserId, actor);
         warehouseShareRepository.deleteByWarehouseOwnerIdAndSharedWithId(mainUserId, subUserId);
         warehouseShareRepository.deleteByWarehouseOwnerIdAndSharedWithId(subUserId, mainUserId);
+    }
+
+    /** 파트너 해제로 사라지는 공유의 창고별 이력 기록 */
+    private void recordEndedShares(Long ownerId, Long sharedWithId, User actor) {
+        warehouseShareRepository.findAllByWarehouseOwnerIdAndSharedWithId(ownerId, sharedWithId)
+                .forEach(share -> shareHistoryWriter.record(share.getWarehouse(), share.getSharedWith(),
+                        ShareAction.PARTNERSHIP_ENDED, share.getPermission(), actor));
     }
 
     /**

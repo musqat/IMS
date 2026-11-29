@@ -116,6 +116,8 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 - 한 회사가 여러 파트너를 동시에 가질 수 있습니다 (다중 Partnership)
 - 창고 공유(WarehouseShare)는 ACCEPTED 관계인 파트너에게만 부여 가능
 - 공유 권한: `VIEW` (조회만) / `FULL` (입출고 포함)
+- 권한 부여 · 변경 · 회수는 이력으로 남고 창고 소유자가 조회합니다.
+  파트너 관계를 해제해 사라진 공유도 구분해 기록합니다
 - 화살표는 초대 방향입니다. 관계가 맺어진 뒤로는 두 회사가 대등합니다 —
   창고 공유 판정이 양방향이고 권한은 소유자·FULL·VIEW로만 갈립니다
 
@@ -195,8 +197,8 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **473개 테스트** — 백엔드 393 · 프론트 단위 62 · E2E 18.
-백엔드는 JaCoCo 기준 **라인 94.2% / 브랜치 88.2%**
+TDD로 개발. 총 **488개 테스트** — 백엔드 405 · 프론트 단위 65 · E2E 18.
+백엔드는 JaCoCo 기준 **라인 94.3% / 브랜치 88.4%**
 
 <details>
 <summary><b>레이어별 테스트 구성과 커버리지 기준</b></summary>
@@ -320,7 +322,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (393개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (405개)
 │
 ├── frontend/
 │   └── app/

@@ -4,6 +4,7 @@ import com.ims.global.common.ApiResponse;
 import com.ims.warehouse.dto.request.ShareRequest;
 import com.ims.warehouse.dto.request.WarehouseCreateRequest;
 import com.ims.warehouse.dto.response.WarehouseResponse;
+import com.ims.warehouse.dto.response.WarehouseShareHistoryResponse;
 import com.ims.warehouse.dto.response.WarehouseShareResponse;
 import com.ims.warehouse.service.WarehouseService;
 import com.ims.warehouse.service.WarehouseShareService;
@@ -111,6 +112,15 @@ public class WarehouseController {
     ) {
         warehouseShareService.revoke(userId, warehouseId, companyCode);
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    /** 공유 권한 변경 이력 (소유자 전용) */
+    @GetMapping("/{warehouseId}/shares/history")
+    public ResponseEntity<ApiResponse<List<WarehouseShareHistoryResponse>>> getShareHistory(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long warehouseId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(warehouseShareService.getShareHistory(userId, warehouseId)));
     }
 
     /** 공유받은 창고 목록 조회 */

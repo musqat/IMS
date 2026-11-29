@@ -3,14 +3,18 @@ package com.ims.warehouse.service;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.DomainValidator;
+import com.ims.global.support.ShareHistoryWriter;
 import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
 import com.ims.warehouse.dto.request.ShareRequest;
+import com.ims.warehouse.dto.response.WarehouseShareHistoryResponse;
 import com.ims.warehouse.dto.response.WarehouseShareResponse;
 import com.ims.warehouse.entity.Warehouse;
 import com.ims.warehouse.entity.WarehouseShare;
+import com.ims.warehouse.entity.WarehouseShareHistory.ShareAction;
 import com.ims.warehouse.repository.WarehouseRepository;
+import com.ims.warehouse.repository.WarehouseShareHistoryRepository;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,12 +34,15 @@ public class WarehouseShareService {
     private final UserRepository userRepository;
     private final PartnershipService partnershipService;
     private final DomainValidator domainValidator;
+    private final ShareHistoryWriter shareHistoryWriter;
+    private final WarehouseShareHistoryRepository warehouseShareHistoryRepository;
 
     /**
      * 창고 공유 부여
      * - 창고 소유자 검증
      * - Partnership 관계 검증 (ACCEPTED 상태여야 함)
      * - 이미 공유된 경우 권한 업데이트, 아니면 신규 생성
+     * - 권한이 바뀔 때만 이력 기록. 같은 권한 재부여는 변경 없음
      */
     @Transactional
     public WarehouseShareResponse share(Long userId, Long warehouseId, ShareRequest request) {
@@ -52,7 +59,11 @@ public class WarehouseShareService {
 
         if (existing.isPresent()) {
             WarehouseShare share = existing.get();
+            if (share.getPermission() == request.permission()) {
+                return WarehouseShareResponse.from(share);
+            }
             share.updatePermission(request.permission());
+            shareHistoryWriter.record(warehouse, target, ShareAction.CHANGE, request.permission(), warehouse.getOwner());
             return WarehouseShareResponse.from(warehouseShareRepository.save(share));
         }
 
@@ -62,6 +73,7 @@ public class WarehouseShareService {
                 .permission(request.permission())
                 .build();
 
+        shareHistoryWriter.record(warehouse, target, ShareAction.GRANT, request.permission(), warehouse.getOwner());
         return WarehouseShareResponse.from(warehouseShareRepository.save(warehouseShare));
     }
 
@@ -72,7 +84,7 @@ public class WarehouseShareService {
      */
     @Transactional
     public void revoke(Long userId, Long warehouseId, String companyCode) {
-        domainValidator.getOwnedWarehouse(userId, warehouseId);
+        Warehouse warehouse = domainValidator.getOwnedWarehouse(userId, warehouseId);
 
         User target = userRepository.findByCompanyCode(companyCode)
                 .orElseThrow(() -> new ImsException(ErrorCode.USER_NOT_FOUND));
@@ -81,7 +93,19 @@ public class WarehouseShareService {
                 .findByWarehouseIdAndSharedWithId(warehouseId, target.getId())
                 .orElseThrow(() -> new ImsException(ErrorCode.WAREHOUSE_SHARE_NOT_FOUND));
 
+        shareHistoryWriter.record(warehouse, target, ShareAction.REVOKE, share.getPermission(), warehouse.getOwner());
         warehouseShareRepository.delete(share);
+    }
+
+    /**
+     * 공유 권한 변경 이력 (최근 50건)
+     * - 창고 소유자 전용
+     */
+    public List<WarehouseShareHistoryResponse> getShareHistory(Long userId, Long warehouseId) {
+        domainValidator.getOwnedWarehouse(userId, warehouseId);
+        return warehouseShareHistoryRepository.findTop50ByWarehouseIdOrderByIdDesc(warehouseId).stream()
+                .map(WarehouseShareHistoryResponse::from)
+                .toList();
     }
 
     /**

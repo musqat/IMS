@@ -3,6 +3,7 @@ package com.ims.warehouse.service;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.DomainValidator;
+import com.ims.global.support.ShareHistoryWriter;
 import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
@@ -12,6 +13,10 @@ import com.ims.warehouse.entity.Warehouse;
 import com.ims.warehouse.entity.WarehouseShare;
 import com.ims.warehouse.entity.WarehouseShare.SharePermission;
 import com.ims.warehouse.repository.WarehouseRepository;
+import com.ims.warehouse.dto.response.WarehouseShareHistoryResponse;
+import com.ims.warehouse.entity.WarehouseShareHistory;
+import com.ims.warehouse.entity.WarehouseShareHistory.ShareAction;
+import com.ims.warehouse.repository.WarehouseShareHistoryRepository;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,6 +52,12 @@ class WarehouseShareServiceTest {
 
     @Mock
     private PartnershipService partnershipService;
+
+    @Mock
+    private ShareHistoryWriter shareHistoryWriter;
+
+    @Mock
+    private WarehouseShareHistoryRepository warehouseShareHistoryRepository;
 
     private User owner;
     private User target;
@@ -365,5 +376,115 @@ class WarehouseShareServiceTest {
         // then
         assertThat(result).hasSize(1);
         assertThat(result.get(0).warehouseId()).isEqualTo(warehouse.getId());
+    }
+
+    // ===================== 공유 권한 이력 =====================
+
+    @Test
+    @DisplayName("공유 이력 - 새 공유 시 부여 기록")
+    void share_new_recordsGrant() {
+        // given
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(target));
+        given(partnershipService.isPartner(1L, 2L)).willReturn(true);
+        given(warehouseShareRepository.findByWarehouseIdAndSharedWithId(1L, 2L)).willReturn(Optional.empty());
+        given(warehouseShareRepository.save(any())).willAnswer(i -> i.getArgument(0));
+
+        // when
+        warehouseShareService.share(1L, 1L, new ShareRequest("2000000001", SharePermission.VIEW));
+
+        // then
+        then(shareHistoryWriter).should().record(warehouse, target, ShareAction.GRANT, SharePermission.VIEW, owner);
+    }
+
+    @Test
+    @DisplayName("공유 이력 - 다른 권한 부여 시 변경 기록")
+    void share_otherPermission_recordsChange() {
+        // given
+        WarehouseShare existing = WarehouseShare.builder()
+                .id(1L).warehouse(warehouse).sharedWith(target).permission(SharePermission.VIEW).build();
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(target));
+        given(partnershipService.isPartner(1L, 2L)).willReturn(true);
+        given(warehouseShareRepository.findByWarehouseIdAndSharedWithId(1L, 2L)).willReturn(Optional.of(existing));
+        given(warehouseShareRepository.save(any())).willReturn(existing);
+
+        // when
+        warehouseShareService.share(1L, 1L, new ShareRequest("2000000001", SharePermission.FULL));
+
+        // then
+        then(shareHistoryWriter).should().record(warehouse, target, ShareAction.CHANGE, SharePermission.FULL, owner);
+    }
+
+    @Test
+    @DisplayName("공유 이력 - 같은 권한 재부여 시 변경 · 기록 없음")
+    void share_samePermission_recordsNothing() {
+        // given
+        WarehouseShare existing = WarehouseShare.builder()
+                .id(1L).warehouse(warehouse).sharedWith(target).permission(SharePermission.VIEW).build();
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(target));
+        given(partnershipService.isPartner(1L, 2L)).willReturn(true);
+        given(warehouseShareRepository.findByWarehouseIdAndSharedWithId(1L, 2L)).willReturn(Optional.of(existing));
+
+        // when
+        WarehouseShareResponse response =
+                warehouseShareService.share(1L, 1L, new ShareRequest("2000000001", SharePermission.VIEW));
+
+        // then
+        assertThat(response.permission()).isEqualTo("VIEW");
+        then(shareHistoryWriter).shouldHaveNoInteractions();
+        then(warehouseShareRepository).should(never()).save(any());
+    }
+
+    @Test
+    @DisplayName("공유 이력 - 회수 시 잃은 권한과 함께 기록")
+    void revoke_recordsRevokeWithLostPermission() {
+        // given
+        WarehouseShare share = WarehouseShare.builder()
+                .id(1L).warehouse(warehouse).sharedWith(target).permission(SharePermission.FULL).build();
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(target));
+        given(warehouseShareRepository.findByWarehouseIdAndSharedWithId(1L, 2L)).willReturn(Optional.of(share));
+
+        // when
+        warehouseShareService.revoke(1L, 1L, "2000000001");
+
+        // then
+        then(shareHistoryWriter).should().record(warehouse, target, ShareAction.REVOKE, SharePermission.FULL, owner);
+    }
+
+    @Test
+    @DisplayName("공유 이력 조회 - 소유자에게 최근 이력 반환")
+    void getShareHistory_owner() {
+        // given
+        WarehouseShareHistory history = WarehouseShareHistory.builder()
+                .id(7L).warehouse(warehouse).target(target).action(ShareAction.GRANT)
+                .permission(SharePermission.VIEW).actor(owner).build();
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(warehouseShareHistoryRepository.findTop50ByWarehouseIdOrderByIdDesc(1L)).willReturn(List.of(history));
+
+        // when
+        List<WarehouseShareHistoryResponse> result = warehouseShareService.getShareHistory(1L, 1L);
+
+        // then
+        assertThat(result).singleElement().satisfies(r -> {
+            assertThat(r.targetCompanyName()).isEqualTo("B사");
+            assertThat(r.action()).isEqualTo("GRANT");
+            assertThat(r.actorCompanyName()).isEqualTo("A사");
+        });
+    }
+
+    @Test
+    @DisplayName("공유 이력 조회 - 소유자가 아니면 403")
+    void getShareHistory_notOwner() {
+        // given
+        given(domainValidator.getOwnedWarehouse(2L, 1L)).willThrow(new ImsException(ErrorCode.WAREHOUSE_NOT_OWNED));
+
+        // when & then
+        assertThatThrownBy(() -> warehouseShareService.getShareHistory(2L, 1L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_NOT_OWNED);
+        then(warehouseShareHistoryRepository).shouldHaveNoInteractions();
     }
 }

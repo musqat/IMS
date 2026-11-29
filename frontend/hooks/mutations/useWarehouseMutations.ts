@@ -56,8 +56,9 @@ export function useShareWarehouse() {
       companyCode: string;
       permission: 'VIEW' | 'FULL';
     }) => warehouseApi.share(warehouseId, companyCode, permission),
-    onSuccess: () => {
+    onSuccess: (_, { warehouseId }) => {
       qc.invalidateQueries({ queryKey: warehouseKeys.shared() });
+      qc.invalidateQueries({ queryKey: warehouseKeys.shareHistory(warehouseId) });
       toast.success('창고가 공유되었습니다.');
     },
     onError: (error) => toast.error(getApiError(error, '공유에 실패했습니다.')),
