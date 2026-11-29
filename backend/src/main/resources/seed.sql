@@ -25,7 +25,7 @@
 -- ANOMALY: 20건 — P001(7), P002(5), P005(2), P009(2), P010(2), P004(1), P006(1), P007(1), P008(1)
 -- Top5 바 차트: P001(7), P002(5), P005(2), P009(2), P010(2)
 --
--- [자동] docker-compose up --build 시 DataInitializer가 자동 실행
+-- [자동] 기동 시 DemoSeeder가 자동 실행. 데모 창고 이력이 7일 넘게 없으면 데모 데이터를 지우고 다시 넣음
 -- [수동] docker exec -i ims-postgres psql -U ims -d ims -f - < backend/src/main/resources/seed.sql
 -- =============================================================================
 
@@ -33,7 +33,8 @@
 -- 여기서 USE로 고정하지 않아야 DB명이 다른 호스트에서도 그대로 돈다.
 
 -- PostgreSQL에는 세션 변수(@x)가 없다.
--- 아래 임시 테이블이 그 역할을 대신한다. 커넥션 종료 시 자동 소멸한다.
+-- 아래 임시 테이블이 그 역할을 대신한다. 풀 커넥션에 남지 않게 끝에서 지운다.
+DROP TABLE IF EXISTS seed_ref;
 CREATE TEMP TABLE seed_ref (k text PRIMARY KEY, id bigint);
 
 INSERT INTO seed_ref (k, id) VALUES ('A', (SELECT id FROM users WHERE email = 'a@ims.dev'));
@@ -749,3 +750,5 @@ UNION ALL SELECT '재고',       COUNT(*) FROM inventories
 UNION ALL SELECT '입출고이력', COUNT(*) FROM inventory_histories
 UNION ALL SELECT '생산기록',   COUNT(*) FROM production_records
 UNION ALL SELECT '결산',       COUNT(*) FROM settlements;
+
+DROP TABLE seed_ref;

@@ -44,15 +44,18 @@ public class UserService {
      */
     @Transactional
     public LoginResponse signUp(RegisterRequest request) {
+        return issueTokens(register(request).getId());
+    }
+
+    /** 토큰 없이 계정만 생성. 이메일 중복 검증 · 회사 코드 생성 */
+    @Transactional
+    public User register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new ImsException(ErrorCode.DUPLICATE_EMAIL);
         }
         String companyCode = generateUniqueCompanyCode();
-        User user = User.register(request.email(), request.password(), request.companyName(),
-                companyCode, passwordEncoder);
-        User saved = userRepository.save(user);
-
-        return issueTokens(saved.getId());
+        return userRepository.save(User.register(request.email(), request.password(), request.companyName(),
+                companyCode, passwordEncoder));
     }
 
     /**
