@@ -296,7 +296,7 @@ public class InventoryService {
     /**
      * 창고 이력 Export용 조회
      * - 조회 권한 검증
-     * - 타입·기간 필터 적용
+     * - 타입·기간 필터 적용. 타입이 없으면 네 종류 전부
      * - itemCode, itemName 포함한 행 목록 반환
      */
     public List<InventoryExportRow> getWarehouseHistory(
@@ -304,9 +304,11 @@ public class InventoryService {
             List<InventoryHistoryType> types,
             LocalDate from, LocalDate to) {
         warehouseShareService.checkViewAccess(userId, warehouseId);
+        List<InventoryHistoryType> queried = (types == null || types.isEmpty())
+                ? List.of(InventoryHistoryType.values()) : types;
         return inventoryHistoryRepository
                 .findAllByInventory_WarehouseIdAndTypeInAndCreatedAtBetween(
-                        warehouseId, types,
+                        warehouseId, queried,
                         from.atStartOfDay(),
                         to.plusDays(1).atStartOfDay())
                 .stream().map(InventoryExportRow::from).toList();
