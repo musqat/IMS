@@ -23,7 +23,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.BDDMockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,7 +60,7 @@ class UserServiceTest {
         given(passwordEncoder.encode(request.password())).willReturn("encodedPassword");
         given(userRepository.save(any())).willReturn(saved);
         given(jwtProvider.generateAccessToken(1L)).willReturn("accessToken");
-        given(jwtProvider.generateRefreshToken(1L)).willReturn("refreshToken");
+        given(jwtProvider.generateRefreshToken(eq(1L), anyString())).willReturn("refreshToken");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
 
         // when
@@ -68,7 +70,7 @@ class UserServiceTest {
         assertThat(response.accessToken()).isEqualTo("accessToken");
         assertThat(response.refreshToken()).isEqualTo("refreshToken");
         then(userRepository).should(times(1)).save(any(User.class));
-        then(valueOps).should().set(eq("refresh:1"), eq("refreshToken"), any());
+        then(valueOps).should().set(startsWith("refresh:1:"), eq("refreshToken"), any());
     }
 
     @Test
@@ -94,7 +96,7 @@ class UserServiceTest {
         given(userRepository.findByEmail(request.email())).willReturn(Optional.of(user));
         given(passwordEncoder.matches(request.password(), user.getPassword())).willReturn(true);
         given(jwtProvider.generateAccessToken(any())).willReturn("accessToken");
-        given(jwtProvider.generateRefreshToken(any())).willReturn("refreshToken");
+        given(jwtProvider.generateRefreshToken(any(), anyString())).willReturn("refreshToken");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
 
         // when
@@ -103,7 +105,7 @@ class UserServiceTest {
         // then
         assertThat(response.accessToken()).isEqualTo("accessToken");
         assertThat(response.refreshToken()).isEqualTo("refreshToken");
-        then(valueOps).should().set(eq("refresh:1"), eq("refreshToken"), any());
+        then(valueOps).should().set(startsWith("refresh:1:"), eq("refreshToken"), any());
     }
 
     @Test
@@ -131,11 +133,12 @@ class UserServiceTest {
         given(jwtProvider.isValid("refreshToken")).willReturn(true);
         given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
         given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1")).willReturn("refreshToken");
+        given(valueOps.get("refresh:1:s1")).willReturn("refreshToken");
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(jwtProvider.generateAccessToken(1L)).willReturn("newAccessToken");
-        given(jwtProvider.generateRefreshToken(1L)).willReturn("newRefreshToken");
+        given(jwtProvider.generateRefreshToken(eq(1L), anyString())).willReturn("newRefreshToken");
 
         // when
         LoginResponse result = userService.refresh("refreshToken");
@@ -143,7 +146,37 @@ class UserServiceTest {
         // then
         assertThat(result.accessToken()).isEqualTo("newAccessToken");
         assertThat(result.refreshToken()).isEqualTo("newRefreshToken");
-        then(valueOps).should().set(eq("refresh:1"), eq("newRefreshToken"), any());
+        then(valueOps).should().set(eq("refresh:1:s1"), eq("newRefreshToken"), any());
+    }
+
+    @Test
+    @DisplayName("토큰 재발급 실패 - 세션 ID 없는 옛 형식 토큰")
+    void refresh_noSessionId() {
+        // given
+        given(jwtProvider.isValid("oldToken")).willReturn(true);
+        given(jwtProvider.isRefreshToken("oldToken")).willReturn(true);
+        given(jwtProvider.getUserId("oldToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("oldToken")).willReturn(null);
+
+        // when & then
+        assertThatThrownBy(() -> userService.refresh("oldToken"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
+        then(redisTemplate).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("로그아웃 무시 - 세션 ID 없는 옛 형식 토큰 (Redis 삭제 없음)")
+    void logout_noSessionId() {
+        // given
+        given(jwtProvider.extractUserIdLeniently("oldToken")).willReturn(1L);
+        given(jwtProvider.extractSessionIdLeniently("oldToken")).willReturn(null);
+
+        // when
+        userService.logout("oldToken");
+
+        // then
+        then(redisTemplate).shouldHaveNoInteractions();
     }
 
     @Test
@@ -164,8 +197,9 @@ class UserServiceTest {
         given(jwtProvider.isValid("refreshToken")).willReturn(true);
         given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
         given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1")).willReturn("differentToken");
+        given(valueOps.get("refresh:1:s1")).willReturn("differentToken");
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
@@ -177,12 +211,13 @@ class UserServiceTest {
     void logout_success() {
         // given
         given(jwtProvider.extractUserIdLeniently("refreshToken")).willReturn(1L);
+        given(jwtProvider.extractSessionIdLeniently("refreshToken")).willReturn("s1");
 
         // when
         userService.logout("refreshToken");
 
         // then
-        then(redisTemplate).should().delete("refresh:1");
+        then(redisTemplate).should().delete("refresh:1:s1");
     }
 
     @Test
@@ -190,12 +225,13 @@ class UserServiceTest {
     void logout_expiredToken() {
         // given
         given(jwtProvider.extractUserIdLeniently("expiredToken")).willReturn(1L);
+        given(jwtProvider.extractSessionIdLeniently("expiredToken")).willReturn("s1");
 
         // when
         userService.logout("expiredToken"); // 예외 없이 정상 처리
 
         // then
-        then(redisTemplate).should().delete("refresh:1");
+        then(redisTemplate).should().delete("refresh:1:s1");
     }
 
     @Test
@@ -294,8 +330,9 @@ class UserServiceTest {
         given(jwtProvider.isValid("refreshToken")).willReturn(true);
         given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
         given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1")).willReturn(null); // Redis에 없음
+        given(valueOps.get("refresh:1:s1")).willReturn(null); // Redis에 없음
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
@@ -310,8 +347,9 @@ class UserServiceTest {
         given(jwtProvider.isValid("refreshToken")).willReturn(true);
         given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
         given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1")).willReturn("refreshToken"); // Redis 일치
+        given(valueOps.get("refresh:1:s1")).willReturn("refreshToken"); // Redis 일치
         given(userRepository.findById(1L)).willReturn(Optional.empty()); // User 없음
 
         // when & then
@@ -342,10 +380,10 @@ class UserServiceTest {
         given(userRepository.findByEmail(request.email())).willReturn(Optional.of(user));
         given(passwordEncoder.matches(request.password(), "encodedPassword")).willReturn(true);
         given(jwtProvider.generateAccessToken(1L)).willReturn("accessToken");
-        given(jwtProvider.generateRefreshToken(1L)).willReturn("refreshToken");
+        given(jwtProvider.generateRefreshToken(eq(1L), anyString())).willReturn("refreshToken");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
         willThrow(new RedisConnectionFailureException("연결 실패"))
-                .given(valueOps).set(eq("refresh:1"), eq("refreshToken"), any());
+                .given(valueOps).set(startsWith("refresh:1:"), eq("refreshToken"), any());
 
         // when
         LoginResponse response = userService.login(request);
@@ -366,10 +404,10 @@ class UserServiceTest {
         given(passwordEncoder.encode(request.password())).willReturn("encodedPassword");
         given(userRepository.save(any())).willReturn(saved);
         given(jwtProvider.generateAccessToken(1L)).willReturn("accessToken");
-        given(jwtProvider.generateRefreshToken(1L)).willReturn("refreshToken");
+        given(jwtProvider.generateRefreshToken(eq(1L), anyString())).willReturn("refreshToken");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
         willThrow(new RedisConnectionFailureException("연결 실패"))
-                .given(valueOps).set(eq("refresh:1"), eq("refreshToken"), any());
+                .given(valueOps).set(startsWith("refresh:1:"), eq("refreshToken"), any());
 
         // when
         LoginResponse response = userService.signUp(request);
@@ -385,8 +423,9 @@ class UserServiceTest {
         given(jwtProvider.isValid("refreshToken")).willReturn(true);
         given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
         given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
+        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+        given(valueOps.get("refresh:1:s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
@@ -399,8 +438,9 @@ class UserServiceTest {
     void logout_redisDown() {
         // given
         given(jwtProvider.extractUserIdLeniently("refreshToken")).willReturn(1L);
+        given(jwtProvider.extractSessionIdLeniently("refreshToken")).willReturn("s1");
         willThrow(new RedisConnectionFailureException("연결 실패"))
-                .given(redisTemplate).delete("refresh:1");
+                .given(redisTemplate).delete("refresh:1:s1");
 
         // when & then
         assertThatCode(() -> userService.logout("refreshToken")).doesNotThrowAnyException();

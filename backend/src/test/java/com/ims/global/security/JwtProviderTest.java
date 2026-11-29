@@ -34,7 +34,7 @@ class JwtProviderTest {
     @DisplayName("Refresh 토큰 생성 및 isRefreshToken 확인")
     void generateRefreshToken_isRefreshToken() {
         // when
-        String token = jwtProvider.generateRefreshToken(42L);
+        String token = jwtProvider.generateRefreshToken(42L, "s1");
 
         // then
         assertThat(jwtProvider.isRefreshToken(token)).isTrue();
@@ -82,5 +82,60 @@ class JwtProviderTest {
 
         // then
         assertThat(jwtProvider.isValid(token)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Refresh 토큰의 세션 ID 추출")
+    void getSessionId_fromRefreshToken() {
+        // when
+        String token = jwtProvider.generateRefreshToken(42L, "session-a");
+
+        // then
+        assertThat(jwtProvider.getSessionId(token)).isEqualTo("session-a");
+        assertThat(jwtProvider.getUserId(token)).isEqualTo(42L);
+    }
+
+    @Test
+    @DisplayName("만료된 Refresh 토큰 - userId와 세션 ID 추출 허용")
+    void extractLeniently_expiredToken() {
+        // given
+        JwtProperties props = new JwtProperties();
+        props.setSecret("test-secret-key-must-be-at-least-32-bytes!!");
+        props.setAccessTokenExpiry(-1000L);
+        props.setRefreshTokenExpiry(-1000L);
+        String expired = new JwtProvider(props).generateRefreshToken(42L, "session-a");
+
+        // when & then
+        assertThat(jwtProvider.extractUserIdLeniently(expired)).isEqualTo(42L);
+        assertThat(jwtProvider.extractSessionIdLeniently(expired)).isEqualTo("session-a");
+    }
+
+    @Test
+    @DisplayName("유효한 Refresh 토큰 - userId와 세션 ID 추출")
+    void extractLeniently_validToken() {
+        // when
+        String token = jwtProvider.generateRefreshToken(42L, "session-a");
+
+        // then
+        assertThat(jwtProvider.extractUserIdLeniently(token)).isEqualTo(42L);
+        assertThat(jwtProvider.extractSessionIdLeniently(token)).isEqualTo("session-a");
+    }
+
+    @Test
+    @DisplayName("서명이 틀린 토큰 - userId와 세션 ID 모두 null")
+    void extractLeniently_tamperedToken() {
+        // when & then
+        assertThat(jwtProvider.extractUserIdLeniently("not.a.valid.token")).isNull();
+        assertThat(jwtProvider.extractSessionIdLeniently("not.a.valid.token")).isNull();
+    }
+
+    @Test
+    @DisplayName("세션 ID 없는 토큰 - 세션 ID null")
+    void extractSessionId_accessToken() {
+        // when
+        String token = jwtProvider.generateAccessToken(42L);
+
+        // then
+        assertThat(jwtProvider.extractSessionIdLeniently(token)).isNull();
     }
 }

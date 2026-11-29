@@ -69,7 +69,7 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 | Backend | Java 21, Spring Boot 3.x, Spring Security, Spring Data JPA, Spring Batch |
 | Database | PostgreSQL — 로컬 Docker 16 · Supabase 17 (배포) · Redis (Refresh Token · 로그인 시도 카운터) |
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui |
-| Auth | JWT — Access Token (15분) + Refresh Token (2주, Redis 저장) · 로그인 실패 5회 시 10분 잠금 |
+| Auth | JWT — Access Token (15분) + Refresh Token (2주, Redis에 기기별 저장) · 로그인 실패 5회 시 10분 잠금 |
 | Test | JUnit 5, Mockito, @WebMvcTest, @DataJpaTest · Vitest · Playwright |
 | Infra | Docker, Docker Compose |
 
@@ -199,8 +199,8 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **499개 테스트** — 백엔드 410 · 프론트 단위 70 · E2E 19.
-백엔드는 JaCoCo 기준 **라인 94.3% / 브랜치 88.4%**
+TDD로 개발. 총 **508개 테스트** — 백엔드 419 · 프론트 단위 70 · E2E 19.
+백엔드는 JaCoCo 기준 **라인 94.9% / 브랜치 88.7%**
 
 <details>
 <summary><b>레이어별 테스트 구성과 커버리지 기준</b></summary>
@@ -324,7 +324,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (410개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (419개)
 │
 ├── frontend/
 │   └── app/
