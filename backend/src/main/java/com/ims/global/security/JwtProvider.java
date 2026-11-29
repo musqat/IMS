@@ -41,10 +41,12 @@ public class JwtProvider {
                 .compact();
     }
 
-    public String generateRefreshToken(Long userId) {
+    /** 세션 ID를 실은 Refresh 토큰. 재발급 때 같은 세션 ID 유지 */
+    public String generateRefreshToken(Long userId, String sessionId) {
         return Jwts.builder()
                 .claim("userId", userId)
                 .claim("tokenType", "REFRESH")
+                .claim("sessionId", sessionId)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtProperties.getRefreshTokenExpiry()))
                 .signWith(getKey())
@@ -68,15 +70,32 @@ public class JwtProvider {
         return parse(token).get("userId", Long.class);
     }
 
+    /** Refresh 토큰의 세션 ID. 세션 ID 도입 전 토큰은 null */
+    public String getSessionId(String token) {
+        return parse(token).get("sessionId", String.class);
+    }
+
     /**
      * 만료된 토큰도 userId 추출 허용 (로그아웃 시 사용)
      * - 서명이 완전히 유효하지 않은 경우 null 반환
      */
     public Long extractUserIdLeniently(String token) {
+        Claims claims = parseLeniently(token);
+        return claims == null ? null : claims.get("userId", Long.class);
+    }
+
+    /** 만료된 토큰도 세션 ID 추출 허용. 없거나 서명이 틀리면 null */
+    public String extractSessionIdLeniently(String token) {
+        Claims claims = parseLeniently(token);
+        return claims == null ? null : claims.get("sessionId", String.class);
+    }
+
+    /** 만료만 허용한 파싱. 서명이 틀리면 null */
+    private Claims parseLeniently(String token) {
         try {
-            return parse(token).get("userId", Long.class);
+            return parse(token);
         } catch (ExpiredJwtException e) {
-            return e.getClaims().get("userId", Long.class);
+            return e.getClaims();
         } catch (JwtException | IllegalArgumentException e) {
             return null;
         }
