@@ -28,11 +28,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DemoSeeder {
 
-    static final String MAIN_EMAIL = "a@ims.dev";
+    public static final String MAIN_EMAIL = "a@ims.dev";
     static final String PASSWORD = "Test1234!";
 
-    /** 시드 창고 생성일이 93일 전. 일주일 넘게 밀리면 교체 */
-    static final int STALE_AFTER_DAYS = 100;
+    /** 데모 창고 이력이 이 기간 동안 없으면 교체. 매일 거래 생성이 멈춘 경우 */
+    static final int STALE_AFTER_DAYS = 7;
 
     /** A: 메인 데모 계정(조립사), B · C: A가 초대한 파트너, D: 물류(초대 대기), E: A를 초대한 파트너 */
     private static final List<RegisterRequest> ACCOUNTS = List.of(
@@ -48,12 +48,16 @@ public class DemoSeeder {
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
 
-    /** 데모 계정이 없으면 적재, 시드가 밀렸으면 데모 데이터를 지우고 다시 적재. 계정 행은 남겨 ID · 세션 유지 */
+    /**
+     * 데모 계정이 없으면 적재, 시드가 밀렸으면 데모 데이터를 지우고 다시 적재. 계정 행은 남겨 ID · 세션 유지
+     * 데이터가 새것이어도 방문자가 바꾼 비밀번호 · 회사명은 원복
+     */
     @Transactional
     public void seedIfNeeded() {
         if (userRepository.existsByEmail(MAIN_EMAIL)) {
             if (!isStale()) {
-                log.info("[DemoSeeder] Seed data is fresh. Skipping.");
+                ACCOUNTS.forEach(this::restoreOrRegister);
+                log.info("[DemoSeeder] Seed data is fresh. Accounts restored.");
                 return;
             }
             log.info("[DemoSeeder] Seed data is stale. Replacing demo data...");
@@ -76,11 +80,13 @@ public class DemoSeeder {
         user.updateCompanyName(account.companyName());
     }
 
-    /** 메인 데모 계정의 가장 오래된 창고 기준. 창고가 없으면 교체 */
+    /** 메인 데모 계정 창고의 가장 최근 입출고 이력 기준. 이력이 없으면 교체 */
     private boolean isStale() {
         Boolean stale = jdbcTemplate.queryForObject(
-                "SELECT COALESCE(MIN(w.created_at) < NOW() - make_interval(days => ?), TRUE) "
-                        + "FROM warehouses w JOIN users u ON u.id = w.owner_id WHERE u.email = ?",
+                "SELECT COALESCE(MAX(h.created_at) < NOW() - make_interval(days => ?), TRUE) "
+                        + "FROM inventory_histories h JOIN inventories i ON i.id = h.inventory_id "
+                        + "JOIN warehouses w ON w.id = i.warehouse_id JOIN users u ON u.id = w.owner_id "
+                        + "WHERE u.email = ?",
                 Boolean.class, STALE_AFTER_DAYS, MAIN_EMAIL);
         return Boolean.TRUE.equals(stale);
     }

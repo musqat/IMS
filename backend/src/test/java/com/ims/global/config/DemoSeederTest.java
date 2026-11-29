@@ -1,5 +1,6 @@
 package com.ims.global.config;
 
+import com.ims.global.demo.DemoActivityGenerator;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
 import com.ims.warehouse.entity.Warehouse;
@@ -20,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 데모 시드 적재 · 오래된 시드 교체
+ * 데모 시드 적재 · 오래된 시드 교체 · 실제 시드 위 하루치 거래
  * 확인 방법 : 교체 조건이나 삭제 범위를 바꾸면 실패
  * Postgres 전용(시드 SQL이 Postgres 문법), H2에서는 건너뜀. 실행은 ./gradlew concurrencyTestPg
  */
@@ -33,6 +34,7 @@ class DemoSeederTest {
     @MockitoBean ReactiveRedisConnectionFactory reactiveRedisConnectionFactory;
 
     @Autowired DemoSeeder demoSeeder;
+    @Autowired DemoActivityGenerator demoActivityGenerator;
     @Autowired UserRepository userRepository;
     @Autowired WarehouseRepository warehouseRepository;
     @Autowired PasswordEncoder passwordEncoder;
@@ -57,17 +59,21 @@ class DemoSeederTest {
     }
 
     @Test
-    @DisplayName("시드가 새것 - 그대로 둠")
-    void seedIfNeeded_fresh_keepsData() {
+    @DisplayName("시드가 새것 - 데이터는 그대로, 방문자가 바꾼 비밀번호 · 회사명만 원복")
+    void seedIfNeeded_fresh_keepsDataRestoresAccounts() {
         // given
         demoSeeder.seedIfNeeded();
         Long warehouseId = mainWarehouseId();
+        jdbcTemplate.update("UPDATE users SET password = 'changed', company_name = '바뀐 이름' WHERE email = 'a@ims.dev'");
 
         // when
         demoSeeder.seedIfNeeded();
 
         // then
         assertThat(mainWarehouseId()).isEqualTo(warehouseId);
+        User main = userRepository.findByEmail("a@ims.dev").orElseThrow();
+        assertThat(main.getCompanyName()).isEqualTo("아이테크조립(주)");
+        assertThat(passwordEncoder.matches(DemoSeeder.PASSWORD, main.getPassword())).isTrue();
     }
 
     @Test
@@ -85,7 +91,7 @@ class DemoSeederTest {
         jdbcTemplate.update("INSERT INTO warehouse_shares (warehouse_id, shared_with_id, permission, created_at) "
                 + "VALUES (?, ?, 'VIEW', NOW())", visitorWarehouse.getId(), mainId);
         jdbcTemplate.update("UPDATE users SET password = 'changed', company_name = '바뀐 이름' WHERE id = ?", mainId);
-        jdbcTemplate.update("UPDATE warehouses SET created_at = created_at - INTERVAL '30 day'");
+        jdbcTemplate.update("UPDATE inventory_histories SET created_at = created_at - INTERVAL '30 day'");
 
         // when
         demoSeeder.seedIfNeeded();
@@ -104,6 +110,23 @@ class DemoSeederTest {
                 "SELECT COUNT(*) FROM partnerships WHERE sub_id = ?", Long.class, visitor.getId())).isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM warehouse_shares WHERE warehouse_id = ?", Long.class, visitorWarehouse.getId())).isZero();
+    }
+
+    @Test
+    @DisplayName("시드 적재 뒤 데모 거래 - 실제 시드의 자재 명세로 하루치 생성, 재고는 0 이상")
+    void generateToday_afterSeed_createsActivity() {
+        // given
+        demoSeeder.seedIfNeeded();
+        long records = count("production_records");
+
+        // when
+        boolean generated = demoActivityGenerator.generateToday();
+
+        // then
+        assertThat(generated).isTrue();
+        assertThat(count("production_records")).isGreaterThan(records);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM inventories WHERE quantity < 0", Long.class)).isZero();
     }
 
     private Long mainWarehouseId() {
