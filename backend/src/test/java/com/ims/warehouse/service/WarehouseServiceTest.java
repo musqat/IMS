@@ -11,6 +11,7 @@ import com.ims.warehouse.entity.Warehouse;
 import com.ims.inventory.repository.InventoryRepository;
 import com.ims.production.repository.ProductionRepository;
 import com.ims.warehouse.repository.WarehouseRepository;
+import com.ims.warehouse.repository.WarehouseShareHistoryRepository;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +29,9 @@ import static org.mockito.BDDMockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class WarehouseServiceTest {
+
+    @Mock
+    private WarehouseShareHistoryRepository warehouseShareHistoryRepository;
 
     @InjectMocks
     private WarehouseService warehouseService;
@@ -187,7 +191,7 @@ class WarehouseServiceTest {
     // ===================== 창고 삭제 참조 검증 =====================
     // 재고·생산 기록이 남은 창고를 지우면 FK 위반이 나고, 그 예외가
     // DUPLICATE_RESOURCE("이미 존재하는 리소스입니다")로 매핑돼 엉뚱한 메시지가 나갔다.
-    // 삭제 전에 참조를 직접 확인해 무엇이 막는지 알려준다.
+    // 삭제 전 참조를 직접 확인해 막힌 이유를 오류 코드로 반환
 
     @Test
     @DisplayName("창고 삭제 실패 - 재고가 남아 있음")
@@ -219,7 +223,7 @@ class WarehouseServiceTest {
     }
 
     @Test
-    @DisplayName("창고 삭제 - 공유 설정은 함께 삭제한다")
+    @DisplayName("창고 삭제 - 공유 설정과 변경 이력 함께 삭제")
     void deleteWarehouse_removesShares() {
         // given
         // 창고가 사라지면 그 창고의 공유도 의미가 없다. 재고·생산 기록과 달리 남길 이유가 없다
@@ -231,12 +235,13 @@ class WarehouseServiceTest {
         warehouseService.deleteWarehouse(1L, 1L);
 
         // then
+        then(warehouseShareHistoryRepository).should().deleteAllByWarehouseId(1L);
         then(warehouseShareRepository).should().deleteAllByWarehouseId(1L);
         then(warehouseRepository).should().delete(warehouse);
     }
 
     // ===================== 소프트 삭제 =====================
-    // 재고·생산 기록이 있으면 물리 삭제를 할 수 없다. 분석의 원본이기 때문이다.
+    // 재고·생산 기록은 분석의 원본이라 남아 있으면 물리 삭제 불가
     // 대신 창고를 닫는다. 목록과 쓰기에서 빠지고 과거 이력 조회는 유지된다.
 
     @Test

@@ -2,6 +2,7 @@ package com.ims.partnership.service;
 
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.global.support.ShareHistoryWriter;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.dto.response.PartnershipResponse;
@@ -10,6 +11,10 @@ import com.ims.partnership.entity.Partnership.PartnershipStatus;
 import com.ims.partnership.repository.PartnershipRepository;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
+import com.ims.warehouse.entity.Warehouse;
+import com.ims.warehouse.entity.WarehouseShare;
+import com.ims.warehouse.entity.WarehouseShare.SharePermission;
+import com.ims.warehouse.entity.WarehouseShareHistory.ShareAction;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +45,9 @@ class PartnershipServiceTest {
 
     @Mock
     private WarehouseShareRepository warehouseShareRepository;
+
+    @Mock
+    private ShareHistoryWriter shareHistoryWriter;
 
     private User mainUser;
     private User subUser;
@@ -277,6 +285,28 @@ class PartnershipServiceTest {
                 .deleteByWarehouseOwnerIdAndSharedWithId(mainUser.getId(), subUser.getId());
         then(warehouseShareRepository).should()
                 .deleteByWarehouseOwnerIdAndSharedWithId(subUser.getId(), mainUser.getId());
+    }
+
+    @Test
+    @DisplayName("파트너십 해제 - 사라지는 공유마다 해제한 회사 이름으로 이력 기록")
+    void removePartnership_recordsEndedShares() {
+        // given - 초대한 쪽 창고를 초대받은 쪽에 FULL로 공유해 둔 상태
+        Partnership partnership = Partnership.builder()
+                .id(1L).main(mainUser).sub(subUser).status(PartnershipStatus.ACCEPTED).build();
+        Warehouse warehouse = Warehouse.builder().id(10L).owner(mainUser).name("서울 창고").build();
+        WarehouseShare share = WarehouseShare.builder()
+                .id(5L).warehouse(warehouse).sharedWith(subUser).permission(SharePermission.FULL).build();
+        given(partnershipRepository.findById(1L)).willReturn(Optional.of(partnership));
+        given(warehouseShareRepository.findAllByWarehouseOwnerIdAndSharedWithId(mainUser.getId(), subUser.getId()))
+                .willReturn(List.of(share));
+
+        // when
+        partnershipService.removePartnership(subUser.getId(), 1L);
+
+        // then
+        then(shareHistoryWriter).should().record(warehouse, subUser, ShareAction.PARTNERSHIP_ENDED,
+                SharePermission.FULL, subUser);
+        then(shareHistoryWriter).shouldHaveNoMoreInteractions();
     }
 
     @Test

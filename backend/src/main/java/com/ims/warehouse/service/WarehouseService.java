@@ -11,6 +11,7 @@ import com.ims.warehouse.entity.Warehouse;
 import com.ims.inventory.repository.InventoryRepository;
 import com.ims.production.repository.ProductionRepository;
 import com.ims.warehouse.repository.WarehouseRepository;
+import com.ims.warehouse.repository.WarehouseShareHistoryRepository;
 import com.ims.warehouse.repository.WarehouseShareRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class WarehouseService {
     private final DomainValidator domainValidator;
     private final WarehouseShareService warehouseShareService;
     private final WarehouseShareRepository warehouseShareRepository;
+    private final WarehouseShareHistoryRepository warehouseShareHistoryRepository;
     private final InventoryRepository inventoryRepository;
     private final ProductionRepository productionRepository;
 
@@ -74,7 +76,7 @@ public class WarehouseService {
      * 창고 삭제
      * - 소유자 검증 후 삭제
      * - 재고와 생산 기록은 분석의 원본이라 창고와 함께 지우지 않는다
-     * - 공유 설정은 창고에 종속된 정보라 함께 지운다
+     * - 창고에 종속된 공유 설정과 변경 이력은 함께 삭제
      */
     @Transactional
     public void deleteWarehouse(Long userId, Long warehouseId) {
@@ -87,6 +89,7 @@ public class WarehouseService {
             throw new ImsException(ErrorCode.WAREHOUSE_HAS_PRODUCTION);
         }
 
+        warehouseShareHistoryRepository.deleteAllByWarehouseId(warehouseId);
         warehouseShareRepository.deleteAllByWarehouseId(warehouseId);
         warehouseRepository.delete(warehouse);
     }
