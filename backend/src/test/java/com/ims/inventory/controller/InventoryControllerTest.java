@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ims.global.config.SecurityConfig;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.global.idempotency.IdempotencyGuard;
 import com.ims.global.security.JwtProvider;
 import com.ims.inventory.dto.request.InventoryCreateRequest;
 import com.ims.inventory.dto.request.AdjustRequest;
@@ -18,6 +19,7 @@ import com.ims.inventory.dto.response.ShortageItemResponse;
 import com.ims.inventory.entity.InventoryHistoryType;
 import com.ims.inventory.service.InventoryService;
 import com.ims.item.entity.ItemType;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.mockito.BDDMockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -56,6 +59,16 @@ class InventoryControllerTest {
 
     @MockitoBean
     private JwtProvider jwtProvider;
+
+    @MockitoBean
+    private IdempotencyGuard idempotencyGuard;
+
+    /** 멱등 처리는 그대로 통과 */
+    @BeforeEach
+    void passThroughIdempotency() {
+        given(idempotencyGuard.run(any(), any(), any(), any(), any(), any()))
+                .willAnswer(invocation -> invocation.<Supplier<?>>getArgument(5).get());
+    }
 
     private UsernamePasswordAuthenticationToken auth(Long id) {
         return new UsernamePasswordAuthenticationToken(
@@ -153,6 +166,26 @@ class InventoryControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new OutboundRequest(30, "출고 메모"))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("출고 - 요청 키 헤더와 요청 경로 전달")
+    void adjustOut_passesIdempotencyKey() throws Exception {
+        // given
+        given(inventoryService.adjustOut(eq(1L), eq(1L), eq(10L), any())).willReturn(inventoryResponse());
+
+        // when
+        mockMvc.perform(post("/api/v1/warehouses/1/inventories/10/out")
+                        .with(authentication(auth(1L)))
+                        .header(IdempotencyGuard.HEADER, "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new OutboundRequest(30, "출고 메모"))))
+                .andExpect(status().isOk());
+
+        // then
+        then(idempotencyGuard).should().run(eq(1L), eq("key-1"), eq("/api/v1/warehouses/1/inventories/10/out"),
+                eq(new OutboundRequest(30, "출고 메모")),
+                eq(InventoryResponse.class), any());
     }
 
     @Test

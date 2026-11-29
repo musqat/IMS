@@ -2,6 +2,7 @@ package com.ims.production.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ims.global.config.SecurityConfig;
+import com.ims.global.idempotency.IdempotencyGuard;
 import com.ims.global.security.JwtProvider;
 import com.ims.production.dto.request.ProductionCreateRequest;
 import com.ims.production.dto.request.ProductionUpdateRequest;
@@ -11,6 +12,7 @@ import com.ims.production.dto.response.SettlementResponse;
 import com.ims.production.entity.SettlementResult;
 import com.ims.production.entity.ProductionStatus;
 import com.ims.production.service.ProductionService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.mockito.BDDMockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -41,6 +44,14 @@ class ProductionControllerTest {
 
     @MockitoBean ProductionService productionService;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean IdempotencyGuard idempotencyGuard;
+
+    /** 멱등 처리는 그대로 통과 */
+    @BeforeEach
+    void passThroughIdempotency() {
+        given(idempotencyGuard.run(any(), any(), any(), any(), any(), any()))
+                .willAnswer(invocation -> invocation.<Supplier<?>>getArgument(5).get());
+    }
 
     private UsernamePasswordAuthenticationToken auth(Long id) {
         return new UsernamePasswordAuthenticationToken(
@@ -70,6 +81,26 @@ class ProductionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ProductionCreateRequest(10L, 5))))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("생산 기록 등록 - 요청 키 헤더와 요청 경로 전달")
+    void createRecord_passesIdempotencyKey() throws Exception {
+        // given
+        given(productionService.createRecord(eq(1L), eq(1L), any())).willReturn(productionResponse());
+
+        // when
+        mockMvc.perform(post("/api/v1/warehouses/1/productions")
+                        .with(authentication(auth(1L)))
+                        .header(IdempotencyGuard.HEADER, "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ProductionCreateRequest(10L, 5))))
+                .andExpect(status().isCreated());
+
+        // then
+        then(idempotencyGuard).should().run(eq(1L), eq("key-1"), eq("/api/v1/warehouses/1/productions"),
+                eq(new ProductionCreateRequest(10L, 5)),
+                eq(ProductionResponse.class), any());
     }
 
     @Test

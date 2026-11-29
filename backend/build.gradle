@@ -62,13 +62,14 @@ tasks.named('test') {
 tasks.register('concurrencyTestPg', Test) {
 	group = 'verification'
 	description = 'Postgres에서만 의미 있는 테스트 실행 — 동시성 · 실행 계획 (컨테이너를 미리 띄워야 한다)'
-	// Test 타입을 새로 만들면 기본값이 없어 직접 지정해야 한다
+	// Test 타입을 새로 만들면 기본값이 없어 직접 지정한다
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath
 	useJUnitPlatform()
 	filter {
 		includeTestsMatching '*InventoryConcurrencyTest*'
 		includeTestsMatching '*QueryPlanTest*'
+		includeTestsMatching '*InventoryIdempotencyTest*'
 	}
 
 	environment 'TEST_DB_URL', 'jdbc:postgresql://localhost:5442/ims'

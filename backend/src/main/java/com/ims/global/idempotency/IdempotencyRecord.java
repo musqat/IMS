@@ -41,6 +41,10 @@ public class IdempotencyRecord {
     @Column(nullable = false, length = 200)
     private String endpoint;
 
+    /** 처음 요청 본문의 SHA-256. 같은 키의 다른 본문 거부 */
+    @Column(name = "request_hash", nullable = false, length = 64)
+    private String requestHash;
+
     /** 처음 응답의 data를 JSON으로 */
     @Column(columnDefinition = "text")
     private String responseBody;
@@ -50,12 +54,18 @@ public class IdempotencyRecord {
     private LocalDateTime createdAt;
 
     /** 처리 전 키 선점 */
-    public static IdempotencyRecord start(Long userId, String key, String endpoint) {
+    public static IdempotencyRecord start(Long userId, String key, String endpoint, String requestHash) {
         return IdempotencyRecord.builder()
                 .userId(userId)
                 .key(key)
                 .endpoint(endpoint)
+                .requestHash(requestHash)
                 .build();
+    }
+
+    /** 처음 요청과 경로 · 본문이 같은지 */
+    public boolean matches(String endpoint, String requestHash) {
+        return this.endpoint.equals(endpoint) && this.requestHash.equals(requestHash);
     }
 
     /** 처리 결과 기록 */

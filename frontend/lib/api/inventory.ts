@@ -1,4 +1,5 @@
 import { apiClient, unwrapAs } from './client';
+import { withIdempotencyKey } from './idempotency';
 import type { InventoryResponse, InventoryHistoryResponse, InventoryExportRow, InventoryHistoryType, MaxProducibleResponse, ShortageItemResponse, StockDepletionResponse, Page } from '../types';
 
 export const inventoryApi = {
@@ -7,17 +8,17 @@ export const inventoryApi = {
       params: { keyword, page, size },
     }).then(unwrapAs<Page<InventoryResponse>>()),
 
-  create: (warehouseId: number, itemId: number, quantity: number, safetyStock: number): Promise<InventoryResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/inventories`, { itemId, quantity, safetyStock }).then(unwrapAs<InventoryResponse>()),
+  create: (warehouseId: number, itemId: number, quantity: number, safetyStock: number, idempotencyKey?: string): Promise<InventoryResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/inventories`, { itemId, quantity, safetyStock }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
-  stockIn: (warehouseId: number, itemId: number, quantity: number, memo?: string): Promise<InventoryResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/in`, { quantity, memo }).then(unwrapAs<InventoryResponse>()),
+  stockIn: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/in`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
-  stockOut: (warehouseId: number, itemId: number, quantity: number, memo?: string): Promise<InventoryResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/out`, { quantity, memo }).then(unwrapAs<InventoryResponse>()),
+  stockOut: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/out`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
-  adjust: (warehouseId: number, itemId: number, quantity: number, memo?: string): Promise<InventoryResponse> =>
-    apiClient.put(`/warehouses/${warehouseId}/inventories/${itemId}/adjust`, { quantity, memo }).then(unwrapAs<InventoryResponse>()),
+  adjust: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
+    apiClient.put(`/warehouses/${warehouseId}/inventories/${itemId}/adjust`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
   getHistory: (warehouseId: number, itemId: number, page = 0, size = 20): Promise<Page<InventoryHistoryResponse>> =>
     apiClient.get(`/warehouses/${warehouseId}/inventories/${itemId}/history`, {

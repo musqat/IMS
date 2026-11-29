@@ -175,10 +175,28 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 </details>
 
+<details>
+<summary><b>입출고 요청 키</b> — 같은 요청이 두 번 와도 재고는 한 번만 움직인다</summary>
+
+<br>
+
+버튼을 두 번 누르거나 응답이 늦어 다시 보내면 같은 입출고가 두 번 도착합니다.
+비관적 락은 동시 요청을 차례로 처리할 뿐이라 두 번 다 반영됩니다.
+
+- 입고 · 출고 · 실사 보정 · 재고 등록 · 생산 기록 등록이 `Idempotency-Key` 헤더를 받습니다
+- 키는 Redis가 아니라 Postgres 테이블에 두고 **재고 변경과 같은 트랜잭션**으로 저장합니다.
+  처리가 롤백되면 키도 함께 사라져 같은 키로 다시 보낼 수 있습니다
+- 같은 키가 동시에 오면 유니크 제약이 하나만 통과시키고, 늦은 쪽은 먼저 끝난 응답을 그대로 받습니다
+- 같은 키에 다른 경로나 다른 내용이 오면 처음 응답을 돌려주지 않고 409로 거부합니다
+- 화면은 같은 내용을 다시 보낼 때만 같은 키를 쓰고, 내용이 바뀌거나 성공하면 새 키를 씁니다
+- 키는 24시간 보관하고 자정 배치가 지웁니다
+
+</details>
+
 ## 테스트 전략
 
-TDD로 개발. 총 **450개 테스트** — 백엔드 375 · 프론트 단위 57 · E2E 18.
-백엔드는 JaCoCo 기준 **라인 94.3% / 브랜치 88.0%**
+TDD로 개발. 총 **473개 테스트** — 백엔드 393 · 프론트 단위 62 · E2E 18.
+백엔드는 JaCoCo 기준 **라인 94.2% / 브랜치 88.2%**
 
 <details>
 <summary><b>레이어별 테스트 구성과 커버리지 기준</b></summary>
@@ -192,9 +210,10 @@ TDD로 개발. 총 **450개 테스트** — 백엔드 375 · 프론트 단위 57
 | Repository 슬라이스 | @DataJpaTest | BOM 다단계 조회, 재고 집계 쿼리 |
 | 배치 통합 | @SpringBootTest | PENDING → SETTLED 전체 플로우, ANOMALY 처리 |
 | Security | Spring Security Test | JWT 필터 분기, 미인증 401, 권한 없음 403 |
-| 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update |
+| 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update, 같은 요청 키의 동시 도착 |
+| 멱등성 | MockMvc + H2 | 같은 요청 키로 다시 보내면 재고가 한 번만 움직이는지 |
 | 실행 계획 | 실제 PostgreSQL | 조회 패턴 인덱스가 대량 데이터에서 Seq Scan을 피하는지 |
-| 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책, 렌더 예외 경계 |
+| 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책, 렌더 예외 경계, 요청 키 |
 | 화면 흐름 | Playwright | 로그인·권한·공유 창고·초대 수락을 브라우저로 |
 | 쿼리 수 | Hibernate Statistics | 데이터가 늘어도 쿼리 수가 늘지 않는지 |
 
@@ -301,7 +320,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (375개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (393개)
 │
 ├── frontend/
 │   └── app/

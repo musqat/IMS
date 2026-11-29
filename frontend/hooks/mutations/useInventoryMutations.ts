@@ -2,14 +2,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi } from '@/lib/api/inventory';
 import { inventoryKeys } from '../queries/useInventories';
 import { getApiError } from '@/lib/api/client';
+import { useIdempotencyKeys } from '../useIdempotencyKeys';
 import { toast } from 'sonner';
 
 export function useStockIn(warehouseId: number) {
   const qc = useQueryClient();
+  const keys = useIdempotencyKeys();
   return useMutation({
     mutationFn: ({ itemId, quantity, memo }: { itemId: number; quantity: number; memo?: string }) =>
-      inventoryApi.stockIn(warehouseId, itemId, quantity, memo),
+      inventoryApi.stockIn(warehouseId, itemId, quantity, memo, keys.keyFor({ warehouseId, itemId, quantity, memo })),
     onSuccess: () => {
+      keys.clear();
       qc.invalidateQueries({ queryKey: inventoryKeys.list(warehouseId) });
       toast.success('입고 처리되었습니다.');
     },
@@ -19,10 +22,12 @@ export function useStockIn(warehouseId: number) {
 
 export function useStockOut(warehouseId: number) {
   const qc = useQueryClient();
+  const keys = useIdempotencyKeys();
   return useMutation({
     mutationFn: ({ itemId, quantity, memo }: { itemId: number; quantity: number; memo?: string }) =>
-      inventoryApi.stockOut(warehouseId, itemId, quantity, memo),
+      inventoryApi.stockOut(warehouseId, itemId, quantity, memo, keys.keyFor({ warehouseId, itemId, quantity, memo })),
     onSuccess: () => {
+      keys.clear();
       qc.invalidateQueries({ queryKey: inventoryKeys.list(warehouseId) });
       toast.success('출고 처리되었습니다.');
     },
@@ -32,10 +37,12 @@ export function useStockOut(warehouseId: number) {
 
 export function useAdjust(warehouseId: number) {
   const qc = useQueryClient();
+  const keys = useIdempotencyKeys();
   return useMutation({
     mutationFn: ({ itemId, quantity, memo }: { itemId: number; quantity: number; memo?: string }) =>
-      inventoryApi.adjust(warehouseId, itemId, quantity, memo),
+      inventoryApi.adjust(warehouseId, itemId, quantity, memo, keys.keyFor({ warehouseId, itemId, quantity, memo })),
     onSuccess: () => {
+      keys.clear();
       qc.invalidateQueries({ queryKey: inventoryKeys.list(warehouseId) });
       toast.success('재고가 조정되었습니다.');
     },
@@ -45,6 +52,7 @@ export function useAdjust(warehouseId: number) {
 
 export function useCreateInventory(warehouseId: number) {
   const qc = useQueryClient();
+  const keys = useIdempotencyKeys();
   return useMutation({
     mutationFn: ({
       itemId,
@@ -54,8 +62,10 @@ export function useCreateInventory(warehouseId: number) {
       itemId: number;
       quantity: number;
       safetyStock: number;
-    }) => inventoryApi.create(warehouseId, itemId, quantity, safetyStock),
+    }) => inventoryApi.create(warehouseId, itemId, quantity, safetyStock,
+      keys.keyFor({ warehouseId, itemId, quantity, safetyStock })),
     onSuccess: () => {
+      keys.clear();
       qc.invalidateQueries({ queryKey: inventoryKeys.list(warehouseId) });
       toast.success('재고가 등록되었습니다.');
     },
