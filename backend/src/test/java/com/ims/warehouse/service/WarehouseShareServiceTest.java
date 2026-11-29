@@ -487,4 +487,38 @@ class WarehouseShareServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_NOT_OWNED);
         then(warehouseShareHistoryRepository).shouldHaveNoInteractions();
     }
+
+    // ===================== 현재 공유 목록 =====================
+
+    @Test
+    @DisplayName("현재 공유 목록 - 소유자에게 회사 코드와 권한 반환")
+    void getShares_owner() {
+        // given
+        WarehouseShare share = WarehouseShare.builder()
+                .id(1L).warehouse(warehouse).sharedWith(target).permission(SharePermission.FULL).build();
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(warehouseShareRepository.findAllByWarehouseId(1L)).willReturn(List.of(share));
+
+        // when
+        List<WarehouseShareResponse> result = warehouseShareService.getShares(1L, 1L);
+
+        // then
+        assertThat(result).singleElement().satisfies(r -> {
+            assertThat(r.sharedWithCompanyCode()).isEqualTo("2000000001");
+            assertThat(r.permission()).isEqualTo("FULL");
+        });
+    }
+
+    @Test
+    @DisplayName("현재 공유 목록 - 소유자가 아니면 403")
+    void getShares_notOwner() {
+        // given
+        given(domainValidator.getOwnedWarehouse(2L, 1L)).willThrow(new ImsException(ErrorCode.WAREHOUSE_NOT_OWNED));
+
+        // when & then
+        assertThatThrownBy(() -> warehouseShareService.getShares(2L, 1L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_NOT_OWNED);
+        then(warehouseShareRepository).should(never()).findAllByWarehouseId(any());
+    }
 }

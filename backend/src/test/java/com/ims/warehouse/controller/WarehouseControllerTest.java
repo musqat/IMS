@@ -143,7 +143,7 @@ class WarehouseControllerTest {
     @DisplayName("창고 공유 성공")
     void share_success() throws Exception {
         // given
-        WarehouseShareResponse response = new WarehouseShareResponse(1L, 1L, "서울 창고", "서울시 강남구",1L ,"B사", 1L, "테스트회사 ","VIEW");
+        WarehouseShareResponse response = new WarehouseShareResponse(1L, 1L, "서울 창고", "서울시 강남구",1L ,"B사", 1L, "테스트회사 ", "2000000001", "VIEW");
         given(warehouseShareService.share(eq(1L), eq(1L), any())).willReturn(response);
 
         // when & then
@@ -187,7 +187,7 @@ class WarehouseControllerTest {
     @DisplayName("공유받은 창고 목록 조회 성공")
     void getShared_success() throws Exception {
         // given
-        WarehouseShareResponse response = new WarehouseShareResponse(1L, 1L, "서울 창고", "서울시 강남구",1L ,"B사", 1L, "테스트회사 ","VIEW");
+        WarehouseShareResponse response = new WarehouseShareResponse(1L, 1L, "서울 창고", "서울시 강남구",1L ,"B사", 1L, "테스트회사 ", "2000000001", "VIEW");
         given(warehouseShareService.getSharedWarehouses(2L)).willReturn(List.of(response));
 
         // when & then
@@ -222,6 +222,36 @@ class WarehouseControllerTest {
 
         // when & then
         mockMvc.perform(get("/api/v1/warehouses/1/shares/history")
+                        .with(authentication(auth(2L))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("WAREHOUSE_NOT_OWNED"));
+    }
+
+    @Test
+    @DisplayName("현재 공유 목록 조회 성공 - 200 OK, 회수에 쓸 회사 코드 포함")
+    void getShares_success() throws Exception {
+        // given
+        WarehouseShareResponse share = new WarehouseShareResponse(
+                1L, 1L, "서울 창고", "서울시 강남구", 1L, "A사", 2L, "B사", "2000000001", "FULL");
+        given(warehouseShareService.getShares(1L, 1L)).willReturn(List.of(share));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/shares")
+                        .with(authentication(auth(1L))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].sharedWithCompanyCode").value("2000000001"))
+                .andExpect(jsonPath("$.data[0].permission").value("FULL"));
+    }
+
+    @Test
+    @DisplayName("현재 공유 목록 조회 실패 - 소유자가 아니면 403")
+    void getShares_notOwner() throws Exception {
+        // given
+        given(warehouseShareService.getShares(2L, 1L))
+                .willThrow(new ImsException(ErrorCode.WAREHOUSE_NOT_OWNED));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/shares")
                         .with(authentication(auth(2L))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("WAREHOUSE_NOT_OWNED"));

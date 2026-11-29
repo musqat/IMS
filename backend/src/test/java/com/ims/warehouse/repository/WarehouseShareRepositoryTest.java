@@ -63,6 +63,25 @@ class WarehouseShareRepositoryTest {
     }
 
     @Test
+    @DisplayName("창고의 현재 공유 목록 - 다른 창고 공유 제외")
+    void findAllByWarehouseId_onlyThatWarehouse() {
+        // given
+        Warehouse other = warehouseRepository.save(
+                Warehouse.builder().owner(owner).name("부산 창고").location("부산").build());
+        warehouseShareRepository.save(WarehouseShare.builder()
+                .warehouse(warehouse).sharedWith(guest).permission(SharePermission.VIEW).build());
+        warehouseShareRepository.save(WarehouseShare.builder()
+                .warehouse(other).sharedWith(guest).permission(SharePermission.FULL).build());
+
+        // when
+        List<WarehouseShare> result = warehouseShareRepository.findAllByWarehouseId(warehouse.getId());
+
+        // then
+        assertThat(result).singleElement()
+                .satisfies(s -> assertThat(s.getPermission()).isEqualTo(SharePermission.VIEW));
+    }
+
+    @Test
     @DisplayName("특정 창고 + 특정 유저의 공유 권한 조회 성공")
     void findByWarehouseIdAndSharedWithId_success() {
         // given
