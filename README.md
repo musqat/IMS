@@ -116,6 +116,8 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 - 한 회사가 여러 파트너를 동시에 가질 수 있습니다 (다중 Partnership)
 - 창고 공유(WarehouseShare)는 ACCEPTED 관계인 파트너에게만 부여 가능
 - 공유 권한: `VIEW` (조회만) / `FULL` (입출고 포함)
+- 소유자는 창고의 현재 공유 목록에서 바로 회수합니다.
+  공유 대상에는 초대 방향과 무관하게 수락된 파트너가 모두 나옵니다
 - 권한 부여 · 변경 · 회수는 이력으로 남고 창고 소유자가 조회합니다.
   파트너 관계를 해제해 사라진 공유도 구분해 기록합니다
 - 화살표는 초대 방향입니다. 관계가 맺어진 뒤로는 두 회사가 대등합니다 —
@@ -197,7 +199,7 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **488개 테스트** — 백엔드 405 · 프론트 단위 65 · E2E 18.
+TDD로 개발. 총 **499개 테스트** — 백엔드 410 · 프론트 단위 70 · E2E 19.
 백엔드는 JaCoCo 기준 **라인 94.3% / 브랜치 88.4%**
 
 <details>
@@ -216,7 +218,7 @@ TDD로 개발. 총 **488개 테스트** — 백엔드 405 · 프론트 단위 65
 | 멱등성 | MockMvc + H2 | 같은 요청 키로 다시 보내면 재고가 한 번만 움직이는지 |
 | 실행 계획 | 실제 PostgreSQL | 조회 패턴 인덱스가 대량 데이터에서 Seq Scan을 피하는지 |
 | 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책, 렌더 예외 경계, 요청 키 |
-| 화면 흐름 | Playwright | 로그인·권한·공유 창고·초대 수락을 브라우저로 |
+| 화면 흐름 | Playwright | 로그인·권한·공유 창고·초대 수락·공유 회수를 브라우저로 |
 | 쿼리 수 | Hibernate Statistics | 데이터가 늘어도 쿼리 수가 늘지 않는지 |
 
 ```bash
@@ -322,7 +324,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (405개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (410개)
 │
 ├── frontend/
 │   └── app/

@@ -98,6 +98,17 @@ public class WarehouseShareService {
     }
 
     /**
+     * 창고의 현재 공유 목록
+     * - 창고 소유자 전용. 회수할 대상을 고르는 화면이 읽음
+     */
+    public List<WarehouseShareResponse> getShares(Long userId, Long warehouseId) {
+        domainValidator.getOwnedWarehouse(userId, warehouseId);
+        return warehouseShareRepository.findAllByWarehouseId(warehouseId).stream()
+                .map(WarehouseShareResponse::from)
+                .toList();
+    }
+
+    /**
      * 공유 권한 변경 이력 (최근 50건)
      * - 창고 소유자 전용
      */

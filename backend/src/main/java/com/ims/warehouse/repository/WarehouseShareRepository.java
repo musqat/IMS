@@ -21,6 +21,10 @@ public interface WarehouseShareRepository extends JpaRepository<WarehouseShare, 
     @EntityGraph(attributePaths = {"warehouse", "sharedWith"})
     List<WarehouseShare> findAllByWarehouseOwnerIdAndSharedWithId(Long warehouseOwnerId, Long sharedWithId);
 
+    /** 창고의 현재 공유 전체. 응답이 소유자와 공유받은 회사 이름을 함께 조회 */
+    @EntityGraph(attributePaths = {"warehouse", "warehouse.owner", "sharedWith"})
+    List<WarehouseShare> findAllByWarehouseId(Long warehouseId);
+
     /** 특정 창고에 대한 특정 User의 공유 권한 조회 */
     Optional<WarehouseShare> findByWarehouseIdAndSharedWithId(Long warehouseId, Long sharedWithId);
 

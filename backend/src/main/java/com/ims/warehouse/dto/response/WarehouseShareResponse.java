@@ -11,6 +11,7 @@ public record WarehouseShareResponse(
         String ownerCompanyName,
         Long sharedWithId,
         String sharedWithCompanyName,
+        String sharedWithCompanyCode,
         String permission
 ) {
     public static WarehouseShareResponse from(WarehouseShare share) {
@@ -23,6 +24,7 @@ public record WarehouseShareResponse(
                 share.getWarehouse().getOwner().getCompanyName(),
                 share.getSharedWith().getId(),
                 share.getSharedWith().getCompanyName(),
+                share.getSharedWith().getCompanyCode(),
                 share.getPermission().name()
         );
     }

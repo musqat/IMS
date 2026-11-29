@@ -48,4 +48,35 @@ test.describe('창고', () => {
 
     await expect(page.getByRole('button', { name: '품목 추가' })).toBeVisible();
   });
+
+  test('공유 - 나를 초대한 파트너에게 공유하고 현재 목록에서 회수', async ({ page }) => {
+    // 이스마트코리아는 A를 초대한 쪽. 경기 부품창고는 시드에 공유 없음
+    const partner = '이스마트코리아(주)';
+    const openShareDialog = async () => {
+      await page.getByRole('button', { name: '경기 부품창고 메뉴' }).click();
+      await page.getByRole('menuitem', { name: '공유 설정' }).click();
+      await expect(page.getByRole('heading', { name: '창고 공유' })).toBeVisible();
+    };
+    await login(page, ACCOUNTS.a);
+    await page.goto('/warehouses');
+
+    // 공유
+    await openShareDialog();
+    await page.getByLabel('파트너 회사').selectOption({ label: `A(조립파트너) (${partner})` });
+    await page.getByRole('button', { name: '공유', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '창고 공유' })).toHaveCount(0);
+
+    // 현재 목록에서 회수
+    await openShareDialog();
+    const shared = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '회수' }) });
+    await expect(shared).toContainText(partner);
+    await shared.getByRole('button', { name: '회수' }).click();
+    await page
+      .getByRole('dialog')
+      .filter({ hasText: '회수하시겠습니까' })
+      .getByRole('button', { name: '회수' })
+      .click();
+
+    await expect(page.getByText('공유 중인 파트너가 없습니다.')).toBeVisible();
+  });
 });

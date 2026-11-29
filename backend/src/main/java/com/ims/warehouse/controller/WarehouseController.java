@@ -114,6 +114,15 @@ public class WarehouseController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
+    /** 창고의 현재 공유 목록 (소유자 전용) */
+    @GetMapping("/{warehouseId}/shares")
+    public ResponseEntity<ApiResponse<List<WarehouseShareResponse>>> getShares(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long warehouseId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(warehouseShareService.getShares(userId, warehouseId)));
+    }
+
     /** 공유 권한 변경 이력 (소유자 전용) */
     @GetMapping("/{warehouseId}/shares/history")
     public ResponseEntity<ApiResponse<List<WarehouseShareHistoryResponse>>> getShareHistory(

@@ -4,8 +4,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useShareWarehouse } from '@/hooks/mutations/useWarehouseMutations';
-import { useSubPartnerships } from '@/hooks/queries/usePartnerships';
+import { useMainPartnerships, useSubPartnerships } from '@/hooks/queries/usePartnerships';
 import { cn } from '@/lib/utils';
+import { sharePartnerOptions } from '@/lib/utils/sharePartners';
+import { CurrentShareList } from './CurrentShareList';
 import { ShareHistoryList } from './ShareHistoryList';
 
 interface Props {
@@ -18,9 +20,10 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
   const [companyCode, setCompanyCode] = useState('');
   const [permission, setPermission] = useState<'VIEW' | 'FULL'>('VIEW');
   const { mutateAsync, isPending } = useShareWarehouse();
-  const { data: partners = [] } = useSubPartnerships();
+  const { data: subs = [] } = useSubPartnerships();
+  const { data: mains = [] } = useMainPartnerships();
 
-  const acceptedPartners = partners.filter((p) => p.status === 'ACCEPTED');
+  const partnerOptions = sharePartnerOptions(subs, mains);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,13 +53,13 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
               onChange={(e) => setCompanyCode(e.target.value)}
             >
               <option value="" disabled>파트너를 선택하세요</option>
-              {acceptedPartners.map((p) => (
-                <option key={p.id} value={p.subCompanyCode}>
-                  {p.alias ?? p.subCompanyName}
+              {partnerOptions.map((p) => (
+                <option key={p.companyCode} value={p.companyCode}>
+                  {p.label}
                 </option>
               ))}
             </select>
-            {acceptedPartners.length === 0 && (
+            {partnerOptions.length === 0 && (
               <p className="text-xs text-stone-400">수락된 파트너십이 없습니다.</p>
             )}
           </div>
@@ -81,6 +84,10 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
             <Button type="submit" disabled={isPending || !companyCode}>공유</Button>
           </DialogFooter>
         </form>
+        <div className="space-y-2 border-t border-stone-100 pt-3">
+          <p className="text-xs font-medium text-stone-500">현재 공유</p>
+          <CurrentShareList warehouseId={warehouseId} />
+        </div>
         <div className="space-y-2 border-t border-stone-100 pt-3">
           <p className="text-xs font-medium text-stone-500">변경 이력</p>
           <ShareHistoryList warehouseId={warehouseId} />

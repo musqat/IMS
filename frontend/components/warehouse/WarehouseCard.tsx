@@ -48,7 +48,10 @@ export function WarehouseCard({ warehouse, isOwner, permission, onShare }: Props
         </div>
         {isOwner ? (
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 w-7 rounded-md hover:bg-stone-100 transition-colors">
+            <DropdownMenuTrigger
+              aria-label={`${warehouse.name} 메뉴`}
+              className="inline-flex items-center justify-center h-7 w-7 rounded-md hover:bg-stone-100 transition-colors"
+            >
               <MoreVertical className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

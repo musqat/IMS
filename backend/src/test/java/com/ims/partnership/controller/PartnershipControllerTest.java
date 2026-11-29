@@ -88,7 +88,7 @@ class PartnershipControllerTest {
     @DisplayName("초대 수락 성공")
     void accept_success() throws Exception {
         // given
-        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
+        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
         given(partnershipService.accept(eq(2L), eq("valid-token"))).willReturn(response);
 
         // when & then
@@ -117,7 +117,7 @@ class PartnershipControllerTest {
     @DisplayName("내가 초대한 파트너 목록 조회 성공")
     void getSubList_success() throws Exception {
         // given
-        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
+        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
         given(partnershipService.getSubList(1L)).willReturn(List.of(response));
 
         // when & then
@@ -131,7 +131,7 @@ class PartnershipControllerTest {
     @DisplayName("나를 초대한 파트너 목록 조회 성공")
     void getMainList_success() throws Exception {
         // given
-        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
+        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
         given(partnershipService.getMainList(2L)).willReturn(List.of(response));
 
         // when & then
@@ -145,7 +145,7 @@ class PartnershipControllerTest {
     @DisplayName("별명 설정 성공")
     void updateAlias_success() throws Exception {
         // given
-        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", 2L, "B사", "SUB001", "ACCEPTED", null, "우리파트너", null);
+        PartnershipResponse response = new PartnershipResponse(1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "ACCEPTED", null, "우리파트너", null);
         given(partnershipService.updateAlias(eq(1L), eq(1L), eq("우리파트너"))).willReturn(response);
 
         // when & then
@@ -184,7 +184,7 @@ class PartnershipControllerTest {
     void acceptById_success() throws Exception {
         // given
         PartnershipResponse response = new PartnershipResponse(
-                1L, 1L, "A사", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
+                1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "ACCEPTED", null, null, null);
         given(partnershipService.acceptById(2L, 1L)).willReturn(response);
 
         // when & then - 토큰 방식 POST /partnerships/accept와 경로가 겹치지 않는 것도 함께 확인된다
@@ -199,7 +199,7 @@ class PartnershipControllerTest {
     void getReceivedInvites_success() throws Exception {
         // given
         PartnershipResponse response = new PartnershipResponse(
-                1L, 1L, "A사", 2L, "B사", "SUB001", "PENDING", null, null, null);
+                1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "PENDING", null, null, null);
         given(partnershipService.getReceivedInvites(2L)).willReturn(List.of(response));
 
         // when & then - 초대받은 쪽 화면은 초대한 쪽 이름을 본다
@@ -215,7 +215,7 @@ class PartnershipControllerTest {
     void getSentInvites_success() throws Exception {
         // given
         PartnershipResponse response = new PartnershipResponse(
-                1L, 1L, "A사", 2L, "B사", "SUB001", "PENDING", null, null, null);
+                1L, 1L, "A사", "MAIN001", 2L, "B사", "SUB001", "PENDING", null, null, null);
         given(partnershipService.getSentInvites(1L)).willReturn(List.of(response));
 
         // when & then - 초대한 쪽 화면은 초대받은 쪽 이름을 본다

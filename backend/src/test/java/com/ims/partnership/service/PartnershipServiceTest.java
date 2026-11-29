@@ -214,7 +214,7 @@ class PartnershipServiceTest {
     }
 
     @Test
-    @DisplayName("나를 초대한 파트너 목록 조회 성공")
+    @DisplayName("나를 초대한 파트너 목록 조회 성공 - 공유에 쓸 초대한 쪽 회사 코드 포함")
     void getMainList_success() {
         // given
         Partnership partnership = Partnership.builder()
@@ -228,6 +228,7 @@ class PartnershipServiceTest {
         // then
         assertThat(result).hasSize(1);
         assertThat(result.get(0).mainCompanyName()).isEqualTo("A사");
+        assertThat(result.get(0).mainCompanyCode()).isEqualTo(mainUser.getCompanyCode());
     }
 
     @Test
