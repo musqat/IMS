@@ -9,6 +9,7 @@ import com.ims.warehouse.dto.request.WarehouseCreateRequest;
 import com.ims.warehouse.dto.response.WarehouseResponse;
 import com.ims.warehouse.entity.Warehouse;
 import com.ims.inventory.repository.InventoryRepository;
+import com.ims.production.entity.ProductionStatus;
 import com.ims.production.repository.ProductionRepository;
 import com.ims.warehouse.repository.WarehouseRepository;
 import com.ims.warehouse.repository.WarehouseShareHistoryRepository;
@@ -256,6 +257,20 @@ class WarehouseServiceTest {
         // then
         assertThat(warehouse.isActive()).isFalse();
         then(warehouseRepository).should(never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("창고 비활성화 실패 - 진행 중인 생산 기록이 있으면 거부, 자정 결산이 닫힌 창고 재고를 깎지 않게")
+    void deactivateWarehouse_pendingProduction_rejected() {
+        // given
+        given(domainValidator.getOwnedWarehouse(1L, 1L)).willReturn(warehouse);
+        given(productionRepository.existsByWarehouseIdAndStatus(1L, ProductionStatus.PENDING)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> warehouseService.deactivateWarehouse(1L, 1L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_HAS_PENDING_PRODUCTION);
+        assertThat(warehouse.isActive()).isTrue();
     }
 
     @Test
