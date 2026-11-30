@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from 'axios';
+import { waitForServer } from './wake';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
 
@@ -37,6 +38,12 @@ apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
+    // 서버 기동 중 503 — 깨어날 때까지 기다렸다가 한 번만 재시도
+    if (error.response?.status === 503 && original && !original._wakeRetry) {
+      original._wakeRetry = true;
+      await waitForServer();
+      return apiClient(original);
+    }
     const isRefreshEndpoint = original?.url?.includes('/users/refresh');
     if (error.response?.status === 401 && !original._retry && !isRefreshEndpoint) {
       if (isRefreshing) {
