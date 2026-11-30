@@ -15,9 +15,9 @@ export const apiClient = axios.create({
     ).toString(),
 });
 
-// 요청 인터셉터: accessToken 자동 첨부
+// 요청 인터셉터: accessToken 자동 첨부. 호출부가 직접 넣은 Authorization(로그아웃의 refreshToken)은 유지
 apiClient.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !config.headers.Authorization) {
     const token = localStorage.getItem('accessToken');
     if (token) config.headers.Authorization = `Bearer ${token}`;
   }
@@ -72,9 +72,12 @@ apiClient.interceptors.response.use(
         return apiClient(original);
       } catch (err) {
         processQueue(err, null);
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        // 재발급 거부(401)만 로그아웃. 503 · 네트워크 단절은 세션 유지, 다음 요청에서 재시도
+        if (isAuthError(err)) {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          window.location.href = '/login';
+        }
         return Promise.reject(err);
       } finally {
         isRefreshing = false;

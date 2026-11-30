@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS, PASSWORD, login, clearSession } from './helpers';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+
 test.describe('인증', () => {
   test.beforeEach(async ({ page }) => {
     await clearSession(page);
@@ -36,9 +38,16 @@ test.describe('인증', () => {
 
   test('로그아웃 - 세션이 지워지고 다시 들어갈 수 없다', async ({ page }) => {
     await login(page, ACCOUNTS.a);
+    const refreshToken = await page.evaluate(() => localStorage.getItem('refreshToken'));
     await page.getByRole('button', { name: '로그아웃' }).click();
 
     await expect(page).toHaveURL(/\/login/);
+
+    // 서버 쪽 세션도 지워져 로그아웃 전 리프레시 토큰으로 재발급 불가
+    const refreshed = await page.request.post(`${API_URL}/users/refresh`, {
+      headers: { Authorization: `Bearer ${refreshToken}` },
+    });
+    expect(refreshed.status()).toBe(401);
 
     // 뒤로 가기로 되돌아가지지 않아야 한다
     await page.goto('/dashboard');
