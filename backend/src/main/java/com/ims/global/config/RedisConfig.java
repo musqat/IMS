@@ -9,7 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 public class RedisConfig {
 
     /**
-     * Refresh Token: key = userId", value = refreshToken, TTL = 2주
+     * Refresh Token(key refresh:{userId}:{sessionId}, TTL 2주) · 로그인 실패 카운터
      */
     @Bean
     public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory connectionFactory) {

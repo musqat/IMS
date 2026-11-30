@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.*;
@@ -114,6 +115,33 @@ class SettlementBatchIntegrationTest {
         assertThat(settled.getStatus()).isEqualTo(ProductionStatus.SETTLED);
         assertThat(settlementRepository.findByProductionRecordId(record.getId()).get().getResult())
                 .isEqualTo(SettlementResult.SUCCESS);
+    }
+
+    @Test
+    @DisplayName("실행일 지정 - 실행일 0시 이전 기록만 결산, 당일 기록은 다음 실행으로")
+    void batch_runDate_settlesOnlyBeforeRunDate() throws Exception {
+        // given: 어제 등록한 기록과 오늘 등록한 기록
+        LocalDate today = LocalDate.now();
+        ProductionRecord yesterday = productionRepository.save(ProductionRecord.builder()
+                .warehouse(warehouse).item(itemBike).quantity(1).status(ProductionStatus.PENDING).build());
+        ProductionRecord todays = productionRepository.save(ProductionRecord.builder()
+                .warehouse(warehouse).item(itemBike).quantity(1).status(ProductionStatus.PENDING).build());
+        jdbcTemplate.update("UPDATE production_records SET created_at = ? WHERE id = ?",
+                today.atStartOfDay().minusHours(1), yesterday.getId());
+
+        // when
+        JobParameters params = new JobParametersBuilder()
+                .addString("runDate", today.toString())
+                .addLong("time", System.currentTimeMillis() + 10)
+                .toJobParameters();
+        JobExecution execution = jobLauncher.run(settlementJob, params);
+
+        // then
+        assertThat(execution.getStatus().isUnsuccessful()).isFalse();
+        assertThat(productionRepository.findById(yesterday.getId()).orElseThrow().getStatus())
+                .isEqualTo(ProductionStatus.SETTLED);
+        assertThat(productionRepository.findById(todays.getId()).orElseThrow().getStatus())
+                .isEqualTo(ProductionStatus.PENDING);
     }
 
     @Test

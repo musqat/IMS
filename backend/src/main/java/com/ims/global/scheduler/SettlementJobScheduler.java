@@ -1,5 +1,8 @@
 package com.ims.global.scheduler;
 
+import com.ims.production.entity.ProductionStatus;
+import com.ims.production.repository.ProductionRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.Job;
@@ -18,16 +21,27 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class SettlementJobScheduler {
 
-    /**
-     * 컨테이너 기본 타임존에 의존하지 않는다.
-     * 배포 환경(Render)은 UTC라 zone을 지정하지 않으면 09:05 KST에 실행된다.
-     */
+    /** 실행일 기준 시간대. JVM 기본 시간대와 무관하게 서울 */
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     static final String PARAM_RUN_DATE = "runDate";
 
     private final JobLauncher jobLauncher;
     private final Job settlementJob;
+    private final ProductionRepository productionRepository;
+
+    /**
+     * 놓친 자정 결산 따라잡기 — 기동 때 호출
+     * - 서버가 00:05에 잠들어 있으면 그날 결산이 통째로 빠짐
+     * - 오늘 0시 이전 PENDING이 남아 있으면 오늘 실행일로 결산. 이미 끝난 실행일은 Spring Batch가 막음
+     */
+    public void catchUp() {
+        LocalDate today = LocalDate.now(KST);
+        if (productionRepository.existsByStatusAndCreatedAtBefore(ProductionStatus.PENDING, today.atStartOfDay())) {
+            log.info("결산 따라잡기 - 오늘 0시 이전 PENDING 있음, runDate={}", today);
+            runFor(today);
+        }
+    }
 
     /**
      * 매일 00:05(KST) 결산 배치 실행
