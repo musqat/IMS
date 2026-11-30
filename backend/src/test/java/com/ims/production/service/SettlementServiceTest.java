@@ -158,6 +158,31 @@ class SettlementServiceTest {
     }
 
     @Test
+    @DisplayName("결산 이상 - 재고 0인 부품은 차감 이력을 남기지 않음")
+    void settle_zeroStock_noEmptyHistory() {
+        // given: 타이어 재고 0, 프레임 재고 충분
+        Inventory tireInv  = Inventory.builder().id(100L).warehouse(warehouse).item(itemTire).quantity(0).safetyStock(0).build();
+        Inventory frameInv = Inventory.builder().id(101L).warehouse(warehouse).item(itemFrame).quantity(50).safetyStock(0).build();
+
+        given(bomService.getFullBomTree(itemBike.getId(), owner.getId()))
+                .willReturn(Map.of(itemTire.getId(), 2L, itemFrame.getId(), 1L));
+        given(inventoryRepository.findAllByWarehouseIdAndItemIdInForUpdate(eq(warehouse.getId()), anyList()))
+                .willReturn(List.of(tireInv, frameInv));
+        given(itemRepository.findAllById(anyList()))
+                .willReturn(List.of(itemTire, itemFrame));
+        given(productionRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(settlementRepository.save(any(Settlement.class))).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        Settlement result = settlementService.settle(record);
+
+        // then
+        assertThat(result.getResult()).isEqualTo(SettlementResult.ANOMALY);
+        then(inventoryHistoryWriter).should(never()).save(eq(tireInv), any(), anyInt(), any());
+        then(inventoryHistoryWriter).should().save(eq(frameInv), any(), eq(-5), any());
+    }
+
+    @Test
     @DisplayName("결산 실패 - BOM 탐색 오류 (시스템 문제), FAILED")
     void settle_failed_bomError() throws Exception {
         // given: BOM 탐색 중 ImsException 발생 (깊이 초과 등)
