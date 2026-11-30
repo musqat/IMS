@@ -18,10 +18,12 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -53,7 +55,7 @@ public class SettlementJobConfig {
     @Bean
     public Step settlementStep() {
         return new StepBuilder("settlementStep", jobRepository)
-                .tasklet(settlementTasklet(), transactionManager)
+                .tasklet(settlementTasklet(null), transactionManager)
                 .build();
     }
 
@@ -81,9 +83,13 @@ public class SettlementJobConfig {
      */
     @Bean
     @StepScope
-    public Tasklet settlementTasklet() {
+    public Tasklet settlementTasklet(@Value("#{jobParameters['runDate']}") String runDate) {
         return (contribution, chunkContext) -> {
-            List<ProductionRecord> pending = productionRepository.findAllByStatus(ProductionStatus.PENDING);
+            // 실행일 0시 이전 기록만. 기동 따라잡기가 낮에 돌아도 당일 기록은 다음 자정으로
+            List<ProductionRecord> pending = runDate == null
+                    ? productionRepository.findAllByStatus(ProductionStatus.PENDING)
+                    : productionRepository.findAllByStatusAndCreatedAtBefore(
+                            ProductionStatus.PENDING, LocalDate.parse(runDate).atStartOfDay());
             log.info("[결산 배치] 대상 레코드 수: {}", pending.size());
 
             int succeeded = 0;

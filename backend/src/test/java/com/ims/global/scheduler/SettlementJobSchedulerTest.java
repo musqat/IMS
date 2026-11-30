@@ -1,5 +1,8 @@
 package com.ims.global.scheduler;
 
+import com.ims.production.entity.ProductionStatus;
+import com.ims.production.repository.ProductionRepository;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +40,9 @@ class SettlementJobSchedulerTest {
 
     @Mock
     private Job settlementJob;
+
+    @Mock
+    private ProductionRepository productionRepository;
 
     @Test
     @DisplayName("cron은 00:05에 Asia/Seoul 기준으로 실행된다")
@@ -125,5 +131,36 @@ class SettlementJobSchedulerTest {
         String expected = LocalDate.now(SettlementJobScheduler.KST).toString();
         assertThat(captor.getValue().getString(SettlementJobScheduler.PARAM_RUN_DATE))
                 .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("기동 따라잡기 - 오늘 0시 이전 PENDING이 남아 있으면 오늘 실행일로 결산")
+    void catchUp_missedPending_runsToday() throws Exception {
+        // given
+        LocalDate today = LocalDate.now(SettlementJobScheduler.KST);
+        given(productionRepository.existsByStatusAndCreatedAtBefore(ProductionStatus.PENDING, today.atStartOfDay()))
+                .willReturn(true);
+
+        // when
+        scheduler.catchUp();
+
+        // then
+        ArgumentCaptor<JobParameters> captor = ArgumentCaptor.forClass(JobParameters.class);
+        verify(jobLauncher).run(eq(settlementJob), captor.capture());
+        assertThat(captor.getValue().getString(SettlementJobScheduler.PARAM_RUN_DATE)).isEqualTo(today.toString());
+    }
+
+    @Test
+    @DisplayName("기동 따라잡기 - 밀린 PENDING이 없으면 실행하지 않음")
+    void catchUp_nothingMissed_skips() throws Exception {
+        // given
+        given(productionRepository.existsByStatusAndCreatedAtBefore(eq(ProductionStatus.PENDING), any()))
+                .willReturn(false);
+
+        // when
+        scheduler.catchUp();
+
+        // then
+        verify(jobLauncher, never()).run(any(), any());
     }
 }
