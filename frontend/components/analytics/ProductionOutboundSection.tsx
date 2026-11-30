@@ -13,6 +13,9 @@ import { ItemProductionTrendChart } from './ItemProductionTrendChart';
 import { ItemOutboundTrendChart } from './ItemOutboundTrendChart';
 import type { ProductionResponse } from '@/lib/types';
 
+/** 출고 추이 · 안전재고 추천에 쓰는 최근 이력 건수 */
+const HISTORY_SIZE = 500;
+
 const MIN_DAYS = 7;
 const SELECT_CN =
   'flex-1 h-9 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm ' +
@@ -43,8 +46,8 @@ export function ProductionOutboundSection({ productions, startDate, endDate }: P
   const inventories = inventoryPage?.content ?? [];
 
   const { data: historyPage } = useQuery({
-    queryKey: inventoryKeys.history(warehouseId ?? 0, itemId ?? 0),
-    queryFn: () => inventoryApi.getHistory(warehouseId!, itemId!, 0, 500),
+    queryKey: inventoryKeys.history(warehouseId ?? 0, itemId ?? 0, HISTORY_SIZE),
+    queryFn: () => inventoryApi.getHistory(warehouseId!, itemId!, 0, HISTORY_SIZE),
     enabled: !!warehouseId && !!itemId,
   });
   const history = historyPage?.content ?? [];
