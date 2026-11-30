@@ -106,8 +106,11 @@ public class SettlementService {
                 // 재고 부족 → 가능한 수량만 차감
                 // (required > Integer.MAX_VALUE 이면 stock(int) < required 항상 성립 → 이 브랜치에서 처리)
                 anomalyMap.put(itemCode, Map.of("required", required, "stock", stock));
-                inventory.deduct(stock);
-                inventoryHistoryWriter.save(inventory, InventoryHistoryType.PRODUCTION_DEDUCTION, -stock, "생산 결산 차감");
+                if (stock > 0) {
+                    // 재고 0이면 차감할 것이 없어 0개 이력을 남기지 않음
+                    inventory.deduct(stock);
+                    inventoryHistoryWriter.save(inventory, InventoryHistoryType.PRODUCTION_DEDUCTION, -stock, "생산 결산 차감");
+                }
             } else {
                 // stock >= required 이고 stock 은 int(≤ MAX_INT) → required ≤ MAX_INT 보장 → (int) 캐스트 안전
                 inventory.deduct((int) required);

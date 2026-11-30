@@ -66,24 +66,6 @@ class PartnershipRepositoryTest {
     }
 
     @Test
-    @DisplayName("중복 관계 존재 여부 - true")
-    void existsByMainIdAndSubId_true() {
-        // given
-        partnershipRepository.save(Partnership.builder()
-                .main(main).sub(sub).status(PartnershipStatus.PENDING).inviteToken("token-uuid").build());
-
-        // when & then
-        assertThat(partnershipRepository.existsByMainIdAndSubId(main.getId(), sub.getId())).isTrue();
-    }
-
-    @Test
-    @DisplayName("중복 관계 존재 여부 - false")
-    void existsByMainIdAndSubId_false() {
-        // when & then
-        assertThat(partnershipRepository.existsByMainIdAndSubId(main.getId(), sub.getId())).isFalse();
-    }
-
-    @Test
     @DisplayName("초대한 쪽 기준 ACCEPTED 파트너 목록 조회")
     void findAllByMainIdAndStatus_accepted() {
         // given

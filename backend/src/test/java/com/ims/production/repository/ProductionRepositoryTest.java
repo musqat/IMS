@@ -198,7 +198,7 @@ class ProductionRepositoryTest {
         productionRepository.save(ProductionRecord.builder()
                 .warehouse(warehouse).item(item).quantity(10).status(ProductionStatus.PENDING).build());
 
-        // when — 빈 창고 ID 목록 → 결과 없음
+        // when — 없는 창고 ID → 결과 없음
         List<Object[]> rows = productionRepository.countGroupByStatusInWarehouses(List.of(-1L));
 
         // then
@@ -242,5 +242,37 @@ class ProductionRepositoryTest {
 
         // then
         assertThat(count).isZero();
+    }
+
+    @Test
+    @DisplayName("창고의 상태별 존재 여부 - 진행 중 기록만 있을 때 PENDING만 참")
+    void existsByWarehouseIdAndStatus() {
+        // given
+        productionRepository.save(ProductionRecord.builder()
+                .warehouse(warehouse).item(item).quantity(10).status(ProductionStatus.PENDING).build());
+
+        // when & then
+        assertThat(productionRepository.existsByWarehouseIdAndStatus(warehouse.getId(), ProductionStatus.PENDING)).isTrue();
+        assertThat(productionRepository.existsByWarehouseIdAndStatus(warehouse.getId(), ProductionStatus.SETTLED)).isFalse();
+    }
+
+    @Test
+    @DisplayName("창고 없는 사용자 - 빈 창고 목록으로 조회 · 집계해도 오류 없이 0")
+    void emptyWarehouseIds_returnsEmpty() {
+        // given
+        productionRepository.save(ProductionRecord.builder()
+                .warehouse(warehouse).item(item).quantity(10).status(ProductionStatus.PENDING).build());
+
+        // when
+        Page<ProductionRecord> page = productionRepository.findAllByWarehouseIdInAndStatus(
+                List.of(), ProductionStatus.PENDING, PageRequest.of(0, 10));
+        List<Object[]> rows = productionRepository.countGroupByStatusInWarehouses(List.of());
+        long anomaly = settlementRepository.countByResultAndProductionRecordWarehouseIdIn(
+                SettlementResult.ANOMALY, List.of());
+
+        // then
+        assertThat(page.getContent()).isEmpty();
+        assertThat(rows).isEmpty();
+        assertThat(anomaly).isZero();
     }
 }

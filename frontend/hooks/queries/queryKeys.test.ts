@@ -3,7 +3,7 @@ import { productionKeys } from './useProductions';
 import { inventoryKeys } from './useInventories';
 
 /**
- * 캐시 키는 요청을 유일하게 식별해야 한다.
+ * 캐시 키는 요청을 유일하게 식별
  * 파라미터가 하나 빠지면 그만큼 다른 요청이 같은 것으로 취급된다.
  */
 describe('productionKeys', () => {
@@ -47,11 +47,15 @@ describe('inventoryKeys', () => {
     expect(inventoryKeys.list(1)).not.toEqual(inventoryKeys.list(2));
   });
 
+  it('이력은 크기가 다르면 키도 다르다 — 이력 창 · 재고 추이 · 출고 추이가 서로 덮어쓰지 않음', () => {
+    expect(inventoryKeys.history(1, 2, 100)).not.toEqual(inventoryKeys.history(1, 2, 500));
+  });
+
   it('모든 키가 all() 프리픽스로 시작한다 — 일괄 무효화가 걸린다', () => {
     const prefix = inventoryKeys.all();
     for (const key of [
       inventoryKeys.list(1),
-      inventoryKeys.history(1, 2),
+      inventoryKeys.history(1, 2, 100),
       inventoryKeys.maxProducible(1, 2),
       inventoryKeys.shortage(1),
       inventoryKeys.depletion(1, '2026-01-01', '2026-08-01'),

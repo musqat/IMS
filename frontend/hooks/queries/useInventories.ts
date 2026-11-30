@@ -6,8 +6,9 @@ export const inventoryKeys = {
   all: () => ['inventories'] as const,
   list: (warehouseId: number, keyword?: string) =>
     [...inventoryKeys.all(), warehouseId, keyword ?? ''] as const,
-  history: (warehouseId: number, itemId: number) =>
-    [...inventoryKeys.all(), warehouseId, itemId, 'history'] as const,
+  // 같은 품목 이력을 화면마다 다른 크기로 조회. 크기가 키에 없으면 먼저 받은 결과를 서로 재사용
+  history: (warehouseId: number, itemId: number, size: number) =>
+    [...inventoryKeys.all(), warehouseId, itemId, 'history', size] as const,
   maxProducible: (warehouseId: number, itemId: number) =>
     [...inventoryKeys.all(), warehouseId, itemId, 'max'] as const,
   shortage: (warehouseId: number) =>
@@ -27,7 +28,7 @@ export function useInventories(warehouseId: number, keyword?: string) {
 
 export function useInventoryHistory(warehouseId: number, itemId: number) {
   return useQuery({
-    queryKey: inventoryKeys.history(warehouseId, itemId),
+    queryKey: inventoryKeys.history(warehouseId, itemId, INVENTORY_PAGE_SIZE),
     queryFn: () => inventoryApi.getHistory(warehouseId, itemId, 0, INVENTORY_PAGE_SIZE),
     enabled: itemId > 0,
     select: (page) => page.content,

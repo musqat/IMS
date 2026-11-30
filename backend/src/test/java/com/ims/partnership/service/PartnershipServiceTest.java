@@ -79,7 +79,7 @@ class PartnershipServiceTest {
         // mainId는 JWT 인증 userId → getReferenceById 프록시 사용
         given(userRepository.getReferenceById(1L)).willReturn(mainUser);
         given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
-        given(partnershipRepository.existsByMainIdAndSubId(2L, 1L)).willReturn(false);
+        given(partnershipRepository.findByMainIdAndSubId(2L, 1L)).willReturn(Optional.empty());
         given(partnershipRepository.findByMainIdAndSubId(1L, 2L)).willReturn(Optional.empty());
         given(partnershipRepository.save(any())).willAnswer(i -> i.getArgument(0));
 
@@ -112,7 +112,7 @@ class PartnershipServiceTest {
         InviteRequest request = new InviteRequest("2000000001");
         given(userRepository.getReferenceById(1L)).willReturn(mainUser);
         given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
-        given(partnershipRepository.existsByMainIdAndSubId(2L, 1L)).willReturn(false);
+        given(partnershipRepository.findByMainIdAndSubId(2L, 1L)).willReturn(Optional.empty());
         given(partnershipRepository.findByMainIdAndSubId(1L, 2L)).willReturn(Optional.of(
                 Partnership.builder().id(1L).main(mainUser).sub(subUser)
                         .status(PartnershipStatus.ACCEPTED).build()));
@@ -130,12 +130,53 @@ class PartnershipServiceTest {
         InviteRequest request = new InviteRequest("2000000001");
         given(userRepository.getReferenceById(1L)).willReturn(mainUser);
         given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
-        given(partnershipRepository.existsByMainIdAndSubId(2L, 1L)).willReturn(true);
+        given(partnershipRepository.findByMainIdAndSubId(2L, 1L)).willReturn(Optional.of(
+                Partnership.builder().id(9L).main(subUser).sub(mainUser)
+                        .status(PartnershipStatus.ACCEPTED).build()));
 
         // when & then
         assertThatThrownBy(() -> partnershipService.invite(1L, request))
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DUPLICATE_PARTNERSHIP);
+    }
+
+    @Test
+    @DisplayName("초대 실패 - 상대가 보낸 초대가 아직 유효")
+    void invite_reversePendingValid() {
+        // given
+        InviteRequest request = new InviteRequest("2000000001");
+        given(userRepository.getReferenceById(1L)).willReturn(mainUser);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
+        given(partnershipRepository.findByMainIdAndSubId(2L, 1L)).willReturn(Optional.of(
+                Partnership.builder().id(9L).main(subUser).sub(mainUser).status(PartnershipStatus.PENDING)
+                        .inviteExpiresAt(LocalDateTime.now().plusDays(1)).build()));
+
+        // when & then
+        assertThatThrownBy(() -> partnershipService.invite(1L, request))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DUPLICATE_PARTNERSHIP);
+    }
+
+    @Test
+    @DisplayName("초대 성공 - 상대가 보낸 초대가 만료됐으면 지우고 새로 초대")
+    void invite_reversePendingExpired_replaces() {
+        // given
+        InviteRequest request = new InviteRequest("2000000001");
+        Partnership expired = Partnership.builder().id(9L).main(subUser).sub(mainUser)
+                .status(PartnershipStatus.PENDING).inviteExpiresAt(LocalDateTime.now().minusDays(1)).build();
+        given(userRepository.getReferenceById(1L)).willReturn(mainUser);
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
+        given(partnershipRepository.findByMainIdAndSubId(2L, 1L)).willReturn(Optional.of(expired));
+        given(partnershipRepository.findByMainIdAndSubId(1L, 2L)).willReturn(Optional.empty());
+        given(partnershipRepository.save(any())).willAnswer(i -> i.getArgument(0));
+
+        // when
+        InviteResponse response = partnershipService.invite(1L, request);
+
+        // then
+        assertThat(response.inviteToken()).isNotBlank();
+        then(partnershipRepository).should().delete(expired);
+        then(partnershipRepository).should().save(any(Partnership.class));
     }
 
     @Test
@@ -498,6 +539,8 @@ class PartnershipServiceTest {
 
         given(userRepository.getReferenceById(mainUser.getId())).willReturn(mainUser);
         given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
+        given(partnershipRepository.findByMainIdAndSubId(subUser.getId(), mainUser.getId()))
+                .willReturn(Optional.empty());
         given(partnershipRepository.findByMainIdAndSubId(mainUser.getId(), subUser.getId()))
                 .willReturn(Optional.of(expired));
 
@@ -522,6 +565,8 @@ class PartnershipServiceTest {
 
         given(userRepository.getReferenceById(mainUser.getId())).willReturn(mainUser);
         given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(subUser));
+        given(partnershipRepository.findByMainIdAndSubId(subUser.getId(), mainUser.getId()))
+                .willReturn(Optional.empty());
         given(partnershipRepository.findByMainIdAndSubId(mainUser.getId(), subUser.getId()))
                 .willReturn(Optional.of(valid));
 

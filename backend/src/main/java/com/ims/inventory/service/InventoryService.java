@@ -31,6 +31,8 @@ import com.ims.warehouse.service.WarehouseShareService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -153,12 +155,14 @@ public class InventoryService {
     /**
      * 입출고 이력 조회
      * - 조회 권한 검증 후 inventory 조회
-     * - 이력 페이지 반환
+     * - 정렬 지정이 없으면 최신순. 첫 페이지가 가장 최근 이력
      */
     public Page<InventoryHistoryResponse> getHistory(Long userId, Long warehouseId, Long itemId, Pageable pageable) {
         warehouseShareService.checkViewAccess(userId, warehouseId);
         Inventory inventory = getInventoryOrThrow(warehouseId, itemId);
-        return inventoryHistoryRepository.findAllByInventoryId(inventory.getId(), pageable)
+        Pageable sorted = pageable.getSort().isSorted() ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "id"));
+        return inventoryHistoryRepository.findAllByInventoryId(inventory.getId(), sorted)
                 .map(InventoryHistoryResponse::from);
     }
 

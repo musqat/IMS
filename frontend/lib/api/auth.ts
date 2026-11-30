@@ -9,8 +9,13 @@ export const authApi = {
   register: (email: string, password: string, companyName: string): Promise<LoginResponse> =>
     apiClient.post('/users/register', { email, password, companyName }).then(unwrapAs<LoginResponse>()),
 
+  // 서버가 리프레시 토큰의 세션 ID로 이 기기 세션만 삭제
   logout: (): Promise<void> =>
-    apiClient.post('/users/logout').then(unwrapAs<void>()),
+    apiClient
+      .post('/users/logout', null, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('refreshToken') ?? ''}` },
+      })
+      .then(unwrapAs<void>()),
 
   getMe: (): Promise<UserResponse> =>
     apiClient.get('/users/me').then(unwrapAs<UserResponse>()),

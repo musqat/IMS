@@ -8,6 +8,9 @@ import { inventoryApi } from '@/lib/api/inventory';
 import { inventoryKeys } from '@/hooks/queries/useInventories';
 import { InventoryTrendChart } from './InventoryTrendChart';
 
+/** 재고 추이에 쓰는 최근 이력 건수 */
+const HISTORY_SIZE = 200;
+
 const SELECT_CN =
   'flex-1 h-9 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm ' +
   'outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/50';
@@ -26,8 +29,8 @@ export function InventoryTrendSection() {
   const inventories = inventoryPage?.content ?? [];
 
   const { data: historyPage } = useQuery({
-    queryKey: inventoryKeys.history(warehouseId ?? 0, itemId ?? 0),
-    queryFn: () => inventoryApi.getHistory(warehouseId!, itemId!, 0, 200),
+    queryKey: inventoryKeys.history(warehouseId ?? 0, itemId ?? 0, HISTORY_SIZE),
+    queryFn: () => inventoryApi.getHistory(warehouseId!, itemId!, 0, HISTORY_SIZE),
     enabled: !!warehouseId && !!itemId,
   });
   const history = historyPage?.content ?? [];

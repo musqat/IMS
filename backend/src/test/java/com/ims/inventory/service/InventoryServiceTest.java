@@ -18,6 +18,7 @@ import com.ims.inventory.entity.InventoryHistory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import com.ims.inventory.entity.Inventory;
 import com.ims.inventory.entity.InventoryHistoryType;
@@ -321,6 +322,42 @@ class InventoryServiceTest {
 
         // then
         assertThat(result.getContent()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("입출고 이력 조회 - 정렬 지정이 없으면 최신순")
+    void getHistory_unsorted_newestFirst() {
+        // given
+        given(warehouseShareService.checkViewAccess(owner.getId(), warehouse.getId())).willReturn(warehouse);
+        given(inventoryRepository.findByWarehouseIdAndItemId(warehouse.getId(), itemBike.getId()))
+                .willReturn(Optional.of(inventory));
+        given(inventoryHistoryRepository.findAllByInventoryId(eq(inventory.getId()), any()))
+                .willReturn(new PageImpl<>(List.of()));
+
+        // when
+        inventoryService.getHistory(owner.getId(), warehouse.getId(), itemBike.getId(), PageRequest.of(0, 10));
+
+        // then
+        verify(inventoryHistoryRepository).findAllByInventoryId(inventory.getId(),
+                PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    @Test
+    @DisplayName("입출고 이력 조회 - 정렬을 주면 그대로")
+    void getHistory_sorted_keepsSort() {
+        // given
+        given(warehouseShareService.checkViewAccess(owner.getId(), warehouse.getId())).willReturn(warehouse);
+        given(inventoryRepository.findByWarehouseIdAndItemId(warehouse.getId(), itemBike.getId()))
+                .willReturn(Optional.of(inventory));
+        given(inventoryHistoryRepository.findAllByInventoryId(eq(inventory.getId()), any()))
+                .willReturn(new PageImpl<>(List.of()));
+        PageRequest ascending = PageRequest.of(0, 10, Sort.by("createdAt"));
+
+        // when
+        inventoryService.getHistory(owner.getId(), warehouse.getId(), itemBike.getId(), ascending);
+
+        // then
+        verify(inventoryHistoryRepository).findAllByInventoryId(inventory.getId(), ascending);
     }
 
     @Test

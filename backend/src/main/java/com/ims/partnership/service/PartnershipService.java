@@ -54,9 +54,14 @@ public class PartnershipService {
             throw new ImsException(ErrorCode.SELF_INVITE);
         }
 
-        // 역방향 관계가 이미 있으면 방향과 무관하게 중복이다
-        if (partnershipRepository.existsByMainIdAndSubId(inviteUser.getId(), user.getId())) {
-            throw new ImsException(ErrorCode.DUPLICATE_PARTNERSHIP);
+        // 역방향 관계가 살아 있으면 방향과 무관하게 중복. 상대가 보낸 초대가 만료됐으면 지우고 이쪽에서 새로 초대
+        var reverse = partnershipRepository.findByMainIdAndSubId(inviteUser.getId(), user.getId());
+        if (reverse.isPresent()) {
+            Partnership found = reverse.get();
+            if (found.getStatus() == PartnershipStatus.ACCEPTED || !found.isInviteExpired()) {
+                throw new ImsException(ErrorCode.DUPLICATE_PARTNERSHIP);
+            }
+            partnershipRepository.delete(found);
         }
 
         // 만료된 초대는 토큰을 새로 발급해 되살린다.
