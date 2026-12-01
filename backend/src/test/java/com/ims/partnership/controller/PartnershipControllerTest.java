@@ -195,6 +195,16 @@ class PartnershipControllerTest {
     }
 
     @Test
+    @DisplayName("초대 거절 성공")
+    void declineInvite_success() throws Exception {
+        // when & then
+        mockMvc.perform(post("/api/v1/partnerships/1/decline")
+                        .with(authentication(auth(2L))))
+                .andExpect(status().isOk());
+        then(partnershipService).should().declineInvite(2L, 1L);
+    }
+
+    @Test
     @DisplayName("받은 초대 목록 조회 성공")
     void getReceivedInvites_success() throws Exception {
         // given
