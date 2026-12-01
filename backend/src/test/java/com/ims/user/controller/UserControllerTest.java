@@ -150,17 +150,19 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("비밀번호 변경 성공 - 200 OK")
+    @DisplayName("비밀번호 변경 성공 - 200 OK, 바꾼 기기의 새 토큰")
     void updatePassword_success() throws Exception {
         // given
-        willDoNothing().given(userService).updatePassword(eq(1L), any(), any());
+        given(userService.updatePassword(eq(1L), any(), any())).willReturn(new LoginResponse("new-access", "new-refresh"));
 
         // when & then
         mockMvc.perform(patch("/api/v1/users/me/password")
                         .with(authentication(auth(1L)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PasswordUpdateRequest("oldPw1234", "newPw5678"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").value("new-access"))
+                .andExpect(jsonPath("$.data.refreshToken").value("new-refresh"));
     }
 
     @Test

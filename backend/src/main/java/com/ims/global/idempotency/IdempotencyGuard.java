@@ -106,11 +106,9 @@ public class IdempotencyGuard {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(objectMapper.writeValueAsBytes(request));
             return HexFormat.of().formatHex(digest);
-        } catch (JsonProcessingException e) {
-            log.error("멱등 요청 직렬화 실패", e);
+        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
+            log.error("멱등 요청 해시 실패", e);
             throw new ImsException(ErrorCode.IDEMPOTENCY_RESPONSE_FAILED);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
         }
     }
 

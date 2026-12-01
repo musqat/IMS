@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -165,9 +166,10 @@ public class UserService {
      * 비밀번호 변경
      * - 현재 비밀번호 BCrypt 검증
      * - 새 비밀번호 BCrypt 인코딩 후 저장
+     * - 모든 기기 세션을 끊고 바꾼 기기에는 새 세션 토큰 발급
      */
     @Transactional
-    public void updatePassword(Long userId, String currentPassword, String newPassword) {
+    public LoginResponse updatePassword(Long userId, String currentPassword, String newPassword) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ImsException(ErrorCode.USER_NOT_FOUND));
         if (!user.matchesPassword(currentPassword, passwordEncoder)) {
@@ -177,6 +179,20 @@ public class UserService {
             throw new ImsException(ErrorCode.SAME_AS_CURRENT_PASSWORD);
         }
         user.updatePassword(passwordEncoder.encode(newPassword));
+        revokeAllSessions(userId);
+        return issueTokens(userId);
+    }
+
+    /** 그 사용자의 모든 기기 리프레시 토큰 삭제. 지우지 못하면 비밀번호 변경도 되돌림 */
+    private void revokeAllSessions(Long userId) {
+        try {
+            Set<String> keys = redisTemplate.keys(refreshKey(userId, "*"));
+            if (!keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        } catch (DataAccessException e) {
+            throw new ImsException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+        }
     }
 
     /** 새 세션의 Access/Refresh 토큰 발급 */
@@ -195,7 +211,6 @@ public class UserService {
 
     /**
      * Refresh 토큰 저장. 실패해도 로그인은 성공시킨다
-     *
      * Access 토큰은 이미 발급돼 15분간 쓸 수 있다. 저장만 못 했으니
      * 만료 뒤 재발급이 막히고 다시 로그인하면 된다.
      */

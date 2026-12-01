@@ -21,13 +21,16 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
@@ -70,6 +73,14 @@ class UserSessionTest {
                 .given(valueOps).set(anyString(), anyString(), any(Duration.class));
         given(valueOps.get(any())).willAnswer(i -> redis.get(i.<String>getArgument(0)));
         given(redisTemplate.delete(anyString())).willAnswer(i -> redis.remove(i.<String>getArgument(0)) != null);
+        given(redisTemplate.keys(anyString())).willAnswer(i -> {
+            String prefix = i.<String>getArgument(0).replace("*", "");
+            return redis.keySet().stream().filter(k -> k.startsWith(prefix)).collect(Collectors.toSet());
+        });
+        given(redisTemplate.delete(anyCollection())).willAnswer(i -> {
+            Collection<String> keys = i.getArgument(0);
+            return keys.stream().filter(k -> redis.remove(k) != null).count();
+        });
     }
 
     @Test
@@ -104,5 +115,27 @@ class UserSessionTest {
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
         assertThat(userService.refresh(field.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경 - 다른 기기 세션은 끊고 바꾼 기기는 새 토큰으로 유지")
+    void changePassword_revokesOtherDevices() {
+        // given
+        LoginResponse office = userService.login(request);
+        LoginResponse field = userService.login(request);
+        given(passwordEncoder.matches("NewPassword1!", "encoded")).willReturn(false);
+        given(passwordEncoder.encode("NewPassword1!")).willReturn("encoded-new");
+
+        // when
+        LoginResponse changed = userService.updatePassword(1L, request.password(), "NewPassword1!");
+
+        // then
+        assertThatThrownBy(() -> userService.refresh(office.refreshToken()))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
+        assertThatThrownBy(() -> userService.refresh(field.refreshToken()))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
+        assertThat(userService.refresh(changed.refreshToken()).accessToken()).isNotBlank();
     }
 }
