@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Building2, Check, X, Inbox } from 'lucide-react';
 import type { PartnershipResponse } from '@/lib/types';
 import { daysUntil } from '@/lib/utils/date';
-import { useAcceptInvite, useCancelInvite } from '@/hooks/mutations/usePartnershipMutations';
+import { useAcceptInvite, useCancelInvite, useDeclineInvite } from '@/hooks/mutations/usePartnershipMutations';
 import { useConfirm } from '@/components/common/ConfirmProvider';
 
 type Direction = 'received' | 'sent';
@@ -29,6 +29,7 @@ export function InviteInbox({ direction, invites }: Props) {
   const isReceived = direction === 'received';
   const { mutate: acceptInvite, isPending: isAccepting } = useAcceptInvite();
   const { mutate: cancelInvite, isPending: isCancelling } = useCancelInvite();
+  const { mutate: declineInvite, isPending: isDeclining } = useDeclineInvite();
   const confirm = useConfirm();
 
   // 초대가 없으면 섹션 자체를 띄우지 않는다.
@@ -64,15 +65,36 @@ export function InviteInbox({ direction, invites }: Props) {
                 </div>
 
                 {isReceived ? (
-                  <Button
-                    size="sm"
-                    // 만료된 초대는 눌러도 400이 난다. 누르기 전에 막는다
-                    disabled={isAccepting || expired}
-                    onClick={() => acceptInvite(p.id)}
-                  >
-                    <Check className="h-4 w-4 mr-1" />
-                    수락
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                      disabled={isDeclining}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `${partnerName}의 초대를 거절하시겠습니까?`,
+                          description: '거절하면 초대가 사라지고, 상대는 나중에 다시 초대할 수 있습니다.',
+                          confirmLabel: '초대 거절',
+                          cancelLabel: '닫기',
+                          destructive: true,
+                        });
+                        if (ok) declineInvite(p.id);
+                      }}
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      거절
+                    </Button>
+                    <Button
+                      size="sm"
+                      // 만료된 초대는 눌러도 400이 난다. 누르기 전에 막는다
+                      disabled={isAccepting || expired}
+                      onClick={() => acceptInvite(p.id)}
+                    >
+                      <Check className="h-4 w-4 mr-1" />
+                      수락
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     size="sm"

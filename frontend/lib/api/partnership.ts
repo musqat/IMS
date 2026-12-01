@@ -18,6 +18,9 @@ export const partnershipApi = {
   cancelInvite: (partnershipId: number): Promise<void> =>
     apiClient.delete(`/partnerships/${partnershipId}/invite`).then(() => {}),
 
+  declineInvite: (partnershipId: number): Promise<void> =>
+    apiClient.post(`/partnerships/${partnershipId}/decline`).then(() => {}),
+
   getSubs: (): Promise<PartnershipResponse[]> =>
     apiClient.get('/partnerships/subs').then(unwrapAs<PartnershipResponse[]>()),
 
