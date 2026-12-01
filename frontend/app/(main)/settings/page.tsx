@@ -51,7 +51,7 @@ export default function SettingsPage() {
     mutationFn: (data: PasswordForm) =>
       authApi.updatePassword(data.currentPassword, data.newPassword),
     onSuccess: () => {
-      toast.success('비밀번호가 변경되었습니다.');
+      toast.success('비밀번호가 변경되었습니다. 다른 기기는 로그아웃됩니다.');
       passwordForm.reset();
     },
     onError: (error) =>

@@ -38,3 +38,32 @@ describe('authApi.logout', () => {
     expect(sent?.headers.Authorization).toBe('Bearer access');
   });
 });
+
+/**
+ * 비밀번호 변경 — 서버가 모든 기기 세션을 끊고 바꾼 기기에 새 토큰을 줌
+ * 새 토큰을 저장하지 않으면 바꾼 기기도 다음 재발급에서 로그아웃
+ */
+describe('authApi.updatePassword', () => {
+  const originalAdapter = apiClient.defaults.adapter;
+
+  beforeEach(() => {
+    localStorage.setItem('accessToken', 'old-access');
+    localStorage.setItem('refreshToken', 'old-refresh');
+    apiClient.defaults.adapter = async (config) => ({
+      data: { data: { accessToken: 'new-access', refreshToken: 'new-refresh' } },
+      status: 200, statusText: '', headers: {}, config,
+    });
+  });
+
+  afterEach(() => {
+    apiClient.defaults.adapter = originalAdapter;
+    localStorage.clear();
+  });
+
+  it('응답으로 받은 새 토큰을 저장', async () => {
+    await authApi.updatePassword('Old1234!', 'New1234!');
+
+    expect(localStorage.getItem('accessToken')).toBe('new-access');
+    expect(localStorage.getItem('refreshToken')).toBe('new-refresh');
+  });
+});
