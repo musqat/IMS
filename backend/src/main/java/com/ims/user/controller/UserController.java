@@ -63,13 +63,13 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(userService.updateCompanyName(userId, request.companyName())));
     }
 
-    /** 비밀번호 변경 */
+    /** 비밀번호 변경 — 다른 기기 세션을 끊고 바꾼 기기에 새 토큰 반환 */
     @PatchMapping("/me/password")
-    public ResponseEntity<ApiResponse<Void>> updatePassword(
+    public ResponseEntity<ApiResponse<LoginResponse>> updatePassword(
             @AuthenticationPrincipal Long userId,
             @RequestBody @Valid PasswordUpdateRequest request) {
-        userService.updatePassword(userId, request.currentPassword(), request.newPassword());
-        return ResponseEntity.ok(ApiResponse.success(null));
+        return ResponseEntity.ok(ApiResponse.success(
+                userService.updatePassword(userId, request.currentPassword(), request.newPassword())));
     }
 
     /** Access/Refresh 토큰 재발급 (Refresh Token Rotation) */

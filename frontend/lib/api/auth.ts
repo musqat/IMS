@@ -23,6 +23,13 @@ export const authApi = {
   updateCompanyName: (companyName: string): Promise<UserResponse> =>
     apiClient.patch('/users/me/company-name', { companyName }).then(unwrapAs<UserResponse>()),
 
+  // 서버가 모든 기기 세션을 끊고 이 기기에 새 토큰을 줌. 저장해야 이 기기 로그인이 이어짐
   updatePassword: (currentPassword: string, newPassword: string): Promise<void> =>
-    apiClient.patch('/users/me/password', { currentPassword, newPassword }).then(unwrapAs<void>()),
+    apiClient
+      .patch('/users/me/password', { currentPassword, newPassword })
+      .then(unwrapAs<LoginResponse>())
+      .then((tokens) => {
+        localStorage.setItem('accessToken', tokens.accessToken);
+        localStorage.setItem('refreshToken', tokens.refreshToken);
+      }),
 };

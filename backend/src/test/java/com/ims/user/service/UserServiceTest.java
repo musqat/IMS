@@ -289,9 +289,28 @@ class UserServiceTest {
         given(passwordEncoder.matches("oldPw", "encodedOld")).willReturn(true);
         given(passwordEncoder.matches("newPw", "encodedOld")).willReturn(false);
         given(passwordEncoder.encode("newPw")).willReturn("encodedNew");
+        given(redisTemplate.opsForValue()).willReturn(valueOps);
 
         // when & then
         assertThatNoException().isThrownBy(() -> userService.updatePassword(1L, "oldPw", "newPw"));
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경 실패 - 세션을 지우지 못하면 DEPENDENCY_UNAVAILABLE, 변경도 되돌림")
+    void updatePassword_redisDown_fails() {
+        // given
+        User user = User.builder().id(1L).email("test@test.com").password("encodedOld")
+                .companyName("테스트회사").companyCode("1000000001").build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(passwordEncoder.matches("oldPw", "encodedOld")).willReturn(true);
+        given(passwordEncoder.matches("newPw", "encodedOld")).willReturn(false);
+        given(passwordEncoder.encode("newPw")).willReturn("encodedNew");
+        given(redisTemplate.keys(anyString())).willThrow(new RedisConnectionFailureException("down"));
+
+        // when & then
+        assertThatThrownBy(() -> userService.updatePassword(1L, "oldPw", "newPw"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DEPENDENCY_UNAVAILABLE);
     }
 
     @Test
