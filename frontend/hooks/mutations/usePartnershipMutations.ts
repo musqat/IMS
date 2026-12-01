@@ -30,6 +30,19 @@ export function useAcceptInvite() {
   });
 }
 
+/** 받은 초대 거절 (수신자만 가능) */
+export function useDeclineInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (partnershipId: number) => partnershipApi.declineInvite(partnershipId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: partnershipKeys.received() });
+      toast.success('초대를 거절했습니다.');
+    },
+    onError: (error) => toast.error(getApiError(error, '초대 거절에 실패했습니다.')),
+  });
+}
+
 /** 내가 보낸 PENDING 초대 취소 (발신자만 가능) */
 export function useCancelInvite() {
   const qc = useQueryClient();

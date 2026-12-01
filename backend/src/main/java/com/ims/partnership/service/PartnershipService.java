@@ -109,6 +109,24 @@ public class PartnershipService {
     }
 
     /**
+     * 받은 초대 거절
+     * - 초대받은 쪽만, 수락 전 초대만 거절. 만료된 초대도 지울 수 있음
+     * - 초대 행을 지워 초대한 쪽이 다시 초대할 수 있게 둠
+     */
+    @Transactional
+    public void declineInvite(Long subId, Long partnershipId) {
+        Partnership partnership = partnershipRepository.findById(partnershipId)
+                .orElseThrow(() -> new ImsException(ErrorCode.PARTNERSHIP_NOT_FOUND));
+        if (!partnership.getSub().getId().equals(subId)) {
+            throw new ImsException(ErrorCode.FORBIDDEN);
+        }
+        if (partnership.getStatus() == PartnershipStatus.ACCEPTED) {
+            throw new ImsException(ErrorCode.ALREADY_ACCEPTED);
+        }
+        partnershipRepository.delete(partnership);
+    }
+
+    /**
      * 초대 토큰으로 수락
      * - 수신함이 생긴 뒤에도 남긴다. 토큰만 받은 경우의 폴백이다
      */

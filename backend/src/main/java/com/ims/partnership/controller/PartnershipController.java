@@ -62,6 +62,16 @@ public class PartnershipController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    /** 받은 초대 거절 */
+    @PostMapping("/{partnershipId}/decline")
+    public ResponseEntity<ApiResponse<Void>> declineInvite(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long partnershipId
+    ) {
+        partnershipService.declineInvite(userId, partnershipId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     /** 내가 받은 초대 목록 (PENDING) */
     @GetMapping("/invites/received")
     public ResponseEntity<ApiResponse<List<PartnershipResponse>>> getReceivedInvites(

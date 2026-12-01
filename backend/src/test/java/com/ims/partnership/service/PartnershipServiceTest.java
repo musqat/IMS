@@ -576,6 +576,53 @@ class PartnershipServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DUPLICATE_PARTNERSHIP);
     }
 
+    // ===================== 초대 거절 =====================
+
+    @Test
+    @DisplayName("초대 거절 - 초대받은 쪽이 PENDING 초대를 지운다")
+    void declineInvite_success() {
+        // given
+        Partnership pending = Partnership.builder().id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.PENDING).build();
+        given(partnershipRepository.findById(1L)).willReturn(Optional.of(pending));
+
+        // when
+        partnershipService.declineInvite(subUser.getId(), 1L);
+
+        // then
+        then(partnershipRepository).should().delete(pending);
+    }
+
+    @Test
+    @DisplayName("초대 거절 실패 - 초대받은 쪽이 아니면 FORBIDDEN")
+    void declineInvite_notInvitee_forbidden() {
+        // given
+        Partnership pending = Partnership.builder().id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.PENDING).build();
+        given(partnershipRepository.findById(1L)).willReturn(Optional.of(pending));
+
+        // when & then — 초대한 쪽도 거절이 아니라 취소를 쓴다
+        assertThatThrownBy(() -> partnershipService.declineInvite(mainUser.getId(), 1L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        then(partnershipRepository).should(never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("초대 거절 실패 - 이미 수락한 관계면 ALREADY_ACCEPTED")
+    void declineInvite_accepted_rejected() {
+        // given
+        Partnership accepted = Partnership.builder().id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.ACCEPTED).build();
+        given(partnershipRepository.findById(1L)).willReturn(Optional.of(accepted));
+
+        // when & then — 맺어진 관계는 파트너 해제로 끊는다
+        assertThatThrownBy(() -> partnershipService.declineInvite(subUser.getId(), 1L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ALREADY_ACCEPTED);
+        then(partnershipRepository).should(never()).delete(any());
+    }
+
     // ===================== 초대 수신함 =====================
 
     /** PENDING 초대 하나를 만든다. 만료까지 남은 일수를 인자로 받는다 */
