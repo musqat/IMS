@@ -82,6 +82,21 @@ services:
       timeout: 3s
       retries: 10
 
+  # 리프레시 토큰 동시 재발급 테스트 전용 Redis
+  #
+  #   docker compose --profile test up -d pgtest redistest
+  redistest:
+    image: redis:7-alpine
+    container_name: ims-redistest
+    profiles: ["test"]
+    ports:
+      - "6390:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   ims-postgres-data:
   ims-redis-data:

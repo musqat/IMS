@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -41,9 +42,10 @@ public class JwtProvider {
                 .compact();
     }
 
-    /** 세션 ID를 실은 Refresh 토큰. 재발급 때 같은 세션 ID 유지 */
+    /** 세션 ID를 실은 Refresh 토큰. 재발급 때 같은 세션 ID 유지, 토큰 ID는 매번 새로 */
     public String generateRefreshToken(Long userId, String sessionId) {
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .claim("userId", userId)
                 .claim("tokenType", "REFRESH")
                 .claim("sessionId", sessionId)

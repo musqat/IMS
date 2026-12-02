@@ -16,7 +16,7 @@ jobs:
   backend:
     runs-on: ubuntu-latest
 
-    # 동시성 · 실행 계획 테스트용 Postgres
+    # 동시성 · 실행 계획 테스트용 Postgres · Redis
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,6 +28,15 @@ jobs:
           - 5442:5432
         options: >-
           --health-cmd "pg_isready -U ims -d ims"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6390:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -49,7 +58,7 @@ jobs:
         working-directory: backend
         run: ./gradlew jacocoTestCoverageVerification
 
-      - name: 동시성 · 실행 계획 테스트 (실제 Postgres)
+      - name: 동시성 · 실행 계획 테스트 (실제 Postgres · Redis)
         working-directory: backend
         run: ./gradlew concurrencyTestPg
 

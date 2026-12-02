@@ -13,11 +13,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -30,6 +33,24 @@ public class UserService {
 
     private static final String REFRESH_KEY_PREFIX = "refresh:";
     private static final Duration REFRESH_TTL = Duration.ofDays(14);
+    /** 재발급 직후 직전 토큰을 받아 주는 시간. 두 탭이 같은 토큰으로 동시에 재발급하는 경우 */
+    private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+    private static final String PREVIOUS_KEY_SUFFIX = ":previous";
+
+    /**
+     * 리프레시 토큰 교체 스크립트
+     * - 저장된 토큰이 받은 토큰이면 직전 토큰 보관 후 새 토큰으로 교체, 새 토큰 반환
+     * - 아니면 저장된 토큰 그대로 반환. 세션이 없으면 null
+     */
+    private static final RedisScript<String> ROTATE_SCRIPT = new DefaultRedisScript<>("""
+            local current = redis.call('GET', KEYS[1])
+            if current == ARGV[1] then
+              redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[4])
+              redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+              return ARGV[2]
+            end
+            return current
+            """, String.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -84,8 +105,8 @@ public class UserService {
     /**
      * Access/Refresh 토큰 재발급 (Refresh Token Rotation)
      * - Refresh 토큰 서명 유효성 검증
-     * - Redis에 저장된 토큰과 일치 여부 확인
-     * - 새 Access + Refresh 토큰 모두 발급, Redis 갱신 (기존 토큰 즉시 무효화)
+     * - Redis에 저장된 토큰과 대조 후 새 토큰으로 교체. 대조와 교체는 스크립트 하나로 원자 실행
+     * - 새 Access + Refresh 토큰 모두 발급. 직전 토큰은 짧은 유예 동안 보관
      * - 그 세션의 토큰만 교체. 다른 기기 세션과 무관
      */
     @Transactional
@@ -99,28 +120,48 @@ public class UserService {
             throw new ImsException(ErrorCode.INVALID_TOKEN);
         }
 
-        // 저장된 토큰과 대조하지 못하면 재발급을 막는다. 회전 검사를 건너뛸 수 없다
-        String stored;
+        // 저장된 토큰과 대조하지 못하면 재발급 거부
+        String key = refreshKey(userId, sessionId);
+        String previousKey = key + PREVIOUS_KEY_SUFFIX;
+        String newRefreshToken = jwtProvider.generateRefreshToken(userId, sessionId);
+        String current;
         try {
-            stored = redisTemplate.opsForValue().get(refreshKey(userId, sessionId));
+            current = redisTemplate.execute(ROTATE_SCRIPT, List.of(key, previousKey), refreshToken, newRefreshToken,
+                    String.valueOf(REFRESH_TTL.toMillis()), String.valueOf(REUSE_GRACE.toMillis()));
         } catch (DataAccessException e) {
             throw new ImsException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         }
-        if (stored == null || !stored.equals(refreshToken)) {
+        if (current == null) {
             throw new ImsException(ErrorCode.INVALID_TOKEN);
+        }
+        if (!current.equals(newRefreshToken)) {
+            return reissueForPrevious(userId, refreshToken, current, key, previousKey);
         }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ImsException(ErrorCode.USER_NOT_FOUND));
+        return new LoginResponse(jwtProvider.generateAccessToken(user.getId()), newRefreshToken);
+    }
 
-        String newAccessToken = jwtProvider.generateAccessToken(user.getId());
-        String newRefreshToken = jwtProvider.generateRefreshToken(user.getId(), sessionId);
+    /**
+     * 현재 토큰이 아닌 리프레시 토큰 처리
+     * - 유예 안의 직전 토큰: 동시 재발급으로 보고 현재 리프레시 토큰과 새 Access 토큰 반환
+     * - 그 밖의 옛 토큰: 탈취 신호로 보고 그 세션 삭제
+     */
+    private LoginResponse reissueForPrevious(Long userId, String refreshToken, String stored,
+                                             String key, String previousKey) {
         try {
-            redisTemplate.opsForValue().set(refreshKey(userId, sessionId), newRefreshToken, REFRESH_TTL);
+            if (refreshToken.equals(redisTemplate.opsForValue().get(previousKey))) {
+                User user = userRepository.findById(userId)
+                        .orElseThrow(() -> new ImsException(ErrorCode.USER_NOT_FOUND));
+                return new LoginResponse(jwtProvider.generateAccessToken(user.getId()), stored);
+            }
+            redisTemplate.delete(List.of(key, previousKey));
         } catch (DataAccessException e) {
             throw new ImsException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         }
-        return new LoginResponse(newAccessToken, newRefreshToken);
+        log.warn("이미 재발급에 쓴 리프레시 토큰 — 세션 삭제 userId={}", userId);
+        throw new ImsException(ErrorCode.INVALID_TOKEN);
     }
 
     /**
