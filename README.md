@@ -69,7 +69,7 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 | Backend | Java 21, Spring Boot 3.x, Spring Security, Spring Data JPA, Spring Batch |
 | Database | PostgreSQL — 로컬 Docker 16 · Supabase 17 (배포) · Redis (Refresh Token · 로그인 시도 카운터) |
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui |
-| Auth | JWT — Access Token (15분) + Refresh Token (2주, Redis에 기기별 저장) · 로그인 실패 5회 시 10분 잠금 |
+| Auth | JWT — Access Token (15분) + Refresh Token (2주, Redis에 기기별 저장 · 재사용 감지) · 로그인 실패 5회 시 10분 잠금 |
 | Test | JUnit 5, Mockito, @WebMvcTest, @DataJpaTest · Vitest · Playwright |
 | Infra | Docker, Docker Compose |
 
@@ -200,8 +200,8 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **563개 테스트** — 백엔드 450 · 프론트 단위 94 · E2E 19.
-백엔드는 JaCoCo 기준 **라인 95.8% / 브랜치 89.6%**
+TDD로 개발. 총 **570개 테스트** — 백엔드 457 · 프론트 단위 94 · E2E 19.
+백엔드는 JaCoCo 기준 **라인 96.0% / 브랜치 89.7%**
 
 <details>
 <summary><b>레이어별 테스트 구성과 커버리지 기준</b></summary>
@@ -215,7 +215,7 @@ TDD로 개발. 총 **563개 테스트** — 백엔드 450 · 프론트 단위 94
 | Repository 슬라이스 | @DataJpaTest | BOM 다단계 조회, 재고 집계 쿼리 |
 | 배치 통합 | @SpringBootTest | PENDING → SETTLED 전체 플로우, ANOMALY 처리 |
 | Security | Spring Security Test | JWT 필터 분기, 미인증 401, 권한 없음 403 |
-| 동시성 | 실제 PostgreSQL | 비관적 락, 동시 출고 시 lost update, 같은 요청 키의 동시 도착, 결산의 락 순서 |
+| 동시성 | 실제 PostgreSQL · Redis | 비관적 락, 동시 출고 시 lost update, 같은 요청 키의 동시 도착, 결산의 락 순서, 같은 리프레시 토큰의 동시 재발급 |
 | 멱등성 | MockMvc + H2 | 같은 요청 키로 다시 보내면 재고가 한 번만 움직이는지 |
 | 실행 계획 | 실제 PostgreSQL | 조회 패턴 인덱스가 대량 데이터에서 Seq Scan을 피하는지 |
 | 프론트 단위 | Vitest | 날짜 변환, 조회 실패 판정, 캐시 키, 비밀번호 정책, 렌더 예외 경계, 요청 키 |
@@ -325,7 +325,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (450개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (457개)
 │
 ├── frontend/
 │   └── app/

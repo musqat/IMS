@@ -57,11 +57,11 @@ tasks.named('test') {
 	finalizedBy jacocoTestReport
 }
 
-// 동시성 · 실행 계획 테스트의 실제 Postgres 실행
-// H2와 의미론이 다른 비관적 락, Postgres 플래너가 정하는 실행 계획
+// 동시성 · 실행 계획 테스트의 실제 Postgres · Redis 실행
+// H2와 의미론이 다른 비관적 락, Postgres 플래너가 정하는 실행 계획, Redis 스크립트의 원자성
 tasks.register('concurrencyTestPg', Test) {
 	group = 'verification'
-	description = 'Postgres에서만 의미 있는 테스트 실행 — 동시성 · 실행 계획 · 데모 시드 (컨테이너를 미리 띄워야 한다)'
+	description = '실제 Postgres · Redis에서만 의미 있는 테스트 실행 — 동시성 · 실행 계획 · 데모 시드 · 토큰 회전 (컨테이너를 미리 띄워야 한다)'
 	// Test 타입을 새로 만들면 기본값이 없어 직접 지정한다
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath
@@ -72,8 +72,10 @@ tasks.register('concurrencyTestPg', Test) {
 		includeTestsMatching '*InventoryIdempotencyTest*'
 		includeTestsMatching '*SettlementLockOrderTest*'
 		includeTestsMatching '*DemoSeederTest*'
+		includeTestsMatching '*RefreshRotationRaceTest*'
 	}
 
+	environment 'TEST_REDIS_PORT', '6390'
 	environment 'TEST_DB_URL', 'jdbc:postgresql://localhost:5442/ims'
 	environment 'TEST_DB_DRIVER', 'org.postgresql.Driver'
 	environment 'TEST_DB_USER', 'ims'
