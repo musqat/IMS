@@ -18,8 +18,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -130,15 +132,11 @@ class UserServiceTest {
         // given
         User user = User.builder().id(1L).email("test@test.com").password("encodedPassword")
                 .companyName("테스트회사").build();
-        given(jwtProvider.isValid("refreshToken")).willReturn(true);
-        given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
-        given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
-        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
-        given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1:s1")).willReturn("refreshToken");
+        givenValidRefreshToken("refreshToken");
+        given(jwtProvider.generateRefreshToken(1L, "s1")).willReturn("newRefreshToken");
+        givenRotationReturns("newRefreshToken");
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(jwtProvider.generateAccessToken(1L)).willReturn("newAccessToken");
-        given(jwtProvider.generateRefreshToken(eq(1L), anyString())).willReturn("newRefreshToken");
 
         // when
         LoginResponse result = userService.refresh("refreshToken");
@@ -146,7 +144,8 @@ class UserServiceTest {
         // then
         assertThat(result.accessToken()).isEqualTo("newAccessToken");
         assertThat(result.refreshToken()).isEqualTo("newRefreshToken");
-        then(valueOps).should().set(eq("refresh:1:s1"), eq("newRefreshToken"), any());
+        then(redisTemplate).should().execute(any(RedisScript.class),
+                eq(List.of("refresh:1:s1", "refresh:1:s1:previous")), any(Object[].class));
     }
 
     @Test
@@ -191,19 +190,54 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("토큰 재발급 실패 - Redis 토큰 불일치")
+    @DisplayName("토큰 재발급 실패 - 현재 토큰도 직전 토큰도 아니면 세션 삭제")
     void refresh_redisTokenMismatch() {
         // given
-        given(jwtProvider.isValid("refreshToken")).willReturn(true);
-        given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
-        given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
-        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
+        givenValidRefreshToken("refreshToken");
+        givenRotationReturns("differentToken");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1:s1")).willReturn("differentToken");
+        given(valueOps.get("refresh:1:s1:previous")).willReturn(null);
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
-                .isInstanceOf(ImsException.class);
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
+        then(redisTemplate).should().delete(List.of("refresh:1:s1", "refresh:1:s1:previous"));
+    }
+
+    @Test
+    @DisplayName("토큰 재발급 - 유예 안의 직전 토큰이면 현재 리프레시 토큰과 새 Access 토큰 반환")
+    void refresh_previousTokenWithinGrace() {
+        // given
+        User user = User.builder().id(1L).email("test@test.com").password("encodedPassword")
+                .companyName("테스트회사").build();
+        givenValidRefreshToken("previousToken");
+        givenRotationReturns("currentToken");
+        given(redisTemplate.opsForValue()).willReturn(valueOps);
+        given(valueOps.get("refresh:1:s1:previous")).willReturn("previousToken");
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(jwtProvider.generateAccessToken(1L)).willReturn("newAccessToken");
+
+        // when
+        LoginResponse result = userService.refresh("previousToken");
+
+        // then
+        assertThat(result.refreshToken()).isEqualTo("currentToken");
+        assertThat(result.accessToken()).isEqualTo("newAccessToken");
+        then(redisTemplate).should(never()).delete(anyCollection());
+    }
+
+    /** 서명 · 종류 · 사용자 1 · 세션 s1이 유효한 리프레시 토큰 */
+    private void givenValidRefreshToken(String token) {
+        given(jwtProvider.isValid(token)).willReturn(true);
+        given(jwtProvider.isRefreshToken(token)).willReturn(true);
+        given(jwtProvider.getUserId(token)).willReturn(1L);
+        given(jwtProvider.getSessionId(token)).willReturn("s1");
+    }
+
+    /** 교체 스크립트 결과. 새 토큰이면 교체 성공, 다른 값이면 저장된 현재 토큰, null이면 세션 없음 */
+    private void givenRotationReturns(String current) {
+        given(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class))).willReturn(current);
     }
 
     @Test
@@ -346,12 +380,8 @@ class UserServiceTest {
     @DisplayName("토큰 재발급 실패 - Redis에 저장된 토큰 없음 (만료 또는 로그아웃)")
     void refresh_redisNull() {
         // given
-        given(jwtProvider.isValid("refreshToken")).willReturn(true);
-        given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
-        given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
-        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
-        given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1:s1")).willReturn(null); // Redis에 없음
+        givenValidRefreshToken("refreshToken");
+        givenRotationReturns(null); // Redis에 없음
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
@@ -363,12 +393,9 @@ class UserServiceTest {
     @DisplayName("토큰 재발급 실패 - 토큰 유효하지만 DB에 User 없음")
     void refresh_userNotFound() {
         // given
-        given(jwtProvider.isValid("refreshToken")).willReturn(true);
-        given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
-        given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
-        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
-        given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1:s1")).willReturn("refreshToken"); // Redis 일치
+        givenValidRefreshToken("refreshToken");
+        given(jwtProvider.generateRefreshToken(1L, "s1")).willReturn("newRefreshToken");
+        givenRotationReturns("newRefreshToken"); // 교체 성공
         given(userRepository.findById(1L)).willReturn(Optional.empty()); // User 없음
 
         // when & then
@@ -439,15 +466,28 @@ class UserServiceTest {
     @DisplayName("Redis가 죽으면 토큰 재발급은 막는다")
     void refresh_redisDown() {
         // given
-        given(jwtProvider.isValid("refreshToken")).willReturn(true);
-        given(jwtProvider.isRefreshToken("refreshToken")).willReturn(true);
-        given(jwtProvider.getUserId("refreshToken")).willReturn(1L);
-        given(jwtProvider.getSessionId("refreshToken")).willReturn("s1");
-        given(redisTemplate.opsForValue()).willReturn(valueOps);
-        given(valueOps.get("refresh:1:s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+        givenValidRefreshToken("refreshToken");
+        given(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .willThrow(new RedisConnectionFailureException("연결 실패"));
 
         // when & then
         assertThatThrownBy(() -> userService.refresh("refreshToken"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DEPENDENCY_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("옛 토큰 재사용 - 세션을 지우지 못하면 DEPENDENCY_UNAVAILABLE")
+    void refresh_reuseDetected_redisDown() {
+        // given
+        givenValidRefreshToken("oldToken");
+        givenRotationReturns("currentToken");
+        given(redisTemplate.opsForValue()).willReturn(valueOps);
+        willThrow(new RedisConnectionFailureException("연결 실패"))
+                .given(redisTemplate).delete(anyCollection());
+
+        // when & then
+        assertThatThrownBy(() -> userService.refresh("oldToken"))
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DEPENDENCY_UNAVAILABLE);
     }
