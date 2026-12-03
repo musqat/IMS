@@ -12,6 +12,8 @@ import com.ims.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +39,8 @@ public class UserService {
     /** 재발급 직후 직전 토큰을 받아 주는 시간. 두 탭이 같은 토큰으로 동시에 재발급하는 경우 */
     private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
     private static final String PREVIOUS_KEY_SUFFIX = ":previous";
+    /** SCAN 한 번에 훑는 키 수의 기준값 */
+    private static final long SCAN_COUNT = 100;
 
     /**
      * 리프레시 토큰 교체 스크립트
@@ -224,10 +229,17 @@ public class UserService {
         return issueTokens(userId);
     }
 
-    /** 그 사용자의 모든 기기 리프레시 토큰 삭제. 지우지 못하면 비밀번호 변경도 되돌림 */
+    /**
+     * 그 사용자의 모든 기기 리프레시 토큰 삭제. 지우지 못하면 비밀번호 변경도 되돌림
+     * - 키 목록은 SCAN으로 나눠 조회. 한 번에 전부 훑는 KEYS는 그동안 다른 명령을 세움
+     */
     private void revokeAllSessions(Long userId) {
-        try {
-            Set<String> keys = redisTemplate.keys(refreshKey(userId, "*"));
+        ScanOptions options = ScanOptions.scanOptions().match(refreshKey(userId, "*")).count(SCAN_COUNT).build();
+        Set<String> keys = new HashSet<>();
+        try (Cursor<String> cursor = redisTemplate.scan(options)) {
+            while (cursor.hasNext()) {
+                keys.add(cursor.next());
+            }
             if (!keys.isEmpty()) {
                 redisTemplate.delete(keys);
             }
