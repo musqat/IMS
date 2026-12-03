@@ -1,6 +1,10 @@
 package com.ims.inventory.service;
 
+import com.ims.counterparty.entity.Counterparty;
+import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.inventory.entity.Inventory;
+import com.ims.inventory.entity.InventoryHistory;
+import com.ims.inventory.entity.InventoryHistoryType;
 import com.ims.inventory.repository.InventoryHistoryRepository;
 import com.ims.inventory.repository.InventoryRepository;
 import com.ims.item.entity.Bom;
@@ -17,6 +21,7 @@ import com.ims.warehouse.repository.WarehouseRepository;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +33,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,6 +61,7 @@ class QueryCountTest {
     @Autowired InventoryHistoryRepository inventoryHistoryRepository;
     @Autowired ProductionRepository productionRepository;
     @Autowired SettlementRepository settlementRepository;
+    @Autowired CounterpartyRepository counterpartyRepository;
 
     private Long ownerId;
     private Long warehouseId;
@@ -74,12 +81,20 @@ class QueryCountTest {
         settlementRepository.deleteAll();
         productionRepository.deleteAll();
         inventoryHistoryRepository.deleteAll();
+        counterpartyRepository.deleteAll();
         inventoryRepository.deleteAll();
         bomRepository.deleteAll();
         itemRepository.deleteAll();
         warehouseRepository.deleteAll();
         userRepository.deleteAll();
         productIds.clear();
+    }
+
+    /** 파트너 줄이 남으면 다른 테스트의 사용자 삭제가 막힘 */
+    @AfterEach
+    void tearDown() {
+        inventoryHistoryRepository.deleteAll();
+        counterpartyRepository.deleteAll();
     }
 
     /**
@@ -172,5 +187,60 @@ class QueryCountTest {
 
         // then - 품목 수만큼 item 조회가 따라붙지 않는다 (@EntityGraph)
         assertThat(withFiftyItems).isEqualTo(withFiveItems);
+    }
+
+    /** 재고 하나에 출고 이력 count 건, 이력마다 다른 출고처 */
+    private Long seedHistories(int count) {
+        seed(1, 1);
+        User owner = userRepository.findById(ownerId).orElseThrow();
+        Inventory inventory = inventoryRepository.findAllByWarehouseId(warehouseId).get(0);
+        for (int i = 0; i < count; i++) {
+            Counterparty counterparty = counterpartyRepository.save(
+                    Counterparty.builder().owner(owner).name("출고처" + i).build());
+            inventoryHistoryRepository.save(InventoryHistory.builder()
+                    .inventory(inventory).type(InventoryHistoryType.OUT).delta(-1).counterparty(counterparty).build());
+        }
+        return inventory.getItem().getId();
+    }
+
+    @Test
+    @DisplayName("품목 이력 - 출고처가 다른 이력이 2건에서 20건으로 늘어도 쿼리 수가 같다")
+    void history_queryCountIsFlat() {
+        // given - 이력 2건
+        Long itemId = seedHistories(2);
+        long withTwo = countQueries(
+                () -> inventoryService.getHistory(ownerId, warehouseId, itemId, PageRequest.of(0, 100)));
+
+        // given - 이력 20건
+        setUp();
+        Long biggerItemId = seedHistories(20);
+        long withTwenty = countQueries(
+                () -> inventoryService.getHistory(ownerId, warehouseId, biggerItemId, PageRequest.of(0, 100)));
+
+        System.out.printf("[측정] 품목 이력  2건=%d  20건=%d%n", withTwo, withTwenty);
+
+        // then - 이력 수만큼 출고처 조회가 따라붙지 않는다 (@EntityGraph)
+        assertThat(withTwenty).isEqualTo(withTwo);
+    }
+
+    @Test
+    @DisplayName("창고 이력 내보내기 - 출고처가 다른 이력이 2건에서 20건으로 늘어도 쿼리 수가 같다")
+    void warehouseHistory_queryCountIsFlat() {
+        // given - 이력 2건
+        seedHistories(2);
+        LocalDate today = LocalDate.now();
+        long withTwo = countQueries(
+                () -> inventoryService.getWarehouseHistory(ownerId, warehouseId, null, today.minusDays(1), today));
+
+        // given - 이력 20건
+        setUp();
+        seedHistories(20);
+        long withTwenty = countQueries(
+                () -> inventoryService.getWarehouseHistory(ownerId, warehouseId, null, today.minusDays(1), today));
+
+        System.out.printf("[측정] 창고 이력  2건=%d  20건=%d%n", withTwo, withTwenty);
+
+        // then
+        assertThat(withTwenty).isEqualTo(withTwo);
     }
 }

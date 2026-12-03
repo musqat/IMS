@@ -1,5 +1,6 @@
 package com.ims.inventory.entity;
 
+import com.ims.counterparty.entity.Counterparty;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
@@ -40,6 +41,11 @@ public class InventoryHistory {
     private int delta;
 
     private String memo;
+
+    /** 입고처 · 출고처. 입고 · 출고 이력에만 값 */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "counterparty_id")
+    private Counterparty counterparty;
 
     @CreatedDate
     private LocalDateTime createdAt;

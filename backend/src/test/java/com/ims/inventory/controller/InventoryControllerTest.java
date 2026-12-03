@@ -227,7 +227,7 @@ class InventoryControllerTest {
     void getHistory_success() throws Exception {
         // given
         InventoryHistoryResponse historyResponse = new InventoryHistoryResponse(
-                1L, InventoryHistoryType.IN, 50, "입고 메모", LocalDateTime.now()
+                1L, InventoryHistoryType.IN, 50, "입고 메모", LocalDateTime.now(), 7L, "비전전자"
         );
         PageImpl<InventoryHistoryResponse> page = new PageImpl<>(
                 List.of(historyResponse),
@@ -239,7 +239,9 @@ class InventoryControllerTest {
         // when & then
         mockMvc.perform(get("/api/v1/warehouses/1/inventories/10/history")
                         .with(authentication(auth(1L))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].counterpartyId").value(7))
+                .andExpect(jsonPath("$.data.content[0].counterpartyName").value("비전전자"));
     }
 
     @Test
@@ -310,7 +312,7 @@ class InventoryControllerTest {
         // given
         given(inventoryService.getWarehouseHistory(eq(1L), eq(1L), any(), any(), any()))
                 .willReturn(List.of(new InventoryExportRow(
-                        "P001", "PCB기판", InventoryHistoryType.IN, 100, LocalDate.of(2026, 8, 1))));
+                        "P001", "PCB기판", InventoryHistoryType.IN, 100, LocalDate.of(2026, 8, 1), "비전전자")));
 
         // when & then
         mockMvc.perform(get("/api/v1/warehouses/1/inventories/histories")
@@ -320,7 +322,8 @@ class InventoryControllerTest {
                         .with(authentication(auth(1L))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].itemCode").value("P001"))
-                .andExpect(jsonPath("$.data[0].delta").value(100));
+                .andExpect(jsonPath("$.data[0].delta").value(100))
+                .andExpect(jsonPath("$.data[0].counterpartyName").value("비전전자"));
     }
 
     @Test
@@ -381,5 +384,51 @@ class InventoryControllerTest {
                         .param("from", "2026-08-01")
                         .param("to", "2026-08-10"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("출고 - 본문의 출고처 ID가 서비스까지 전달")
+    void adjustOut_passesCounterpartyId() throws Exception {
+        // given
+        given(inventoryService.adjustOut(eq(1L), eq(1L), eq(10L), any())).willReturn(inventoryResponse());
+
+        // when
+        mockMvc.perform(post("/api/v1/warehouses/1/inventories/10/out")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":30,\"memo\":\"납품\",\"counterpartyId\":7}"))
+                .andExpect(status().isOk());
+
+        // then
+        then(inventoryService).should().adjustOut(1L, 1L, 10L, new OutboundRequest(30, "납품", 7L, null));
+    }
+
+    @Test
+    @DisplayName("입고 - 본문의 새 입고처 이름이 서비스까지 전달")
+    void adjustIn_passesCounterpartyName() throws Exception {
+        // given
+        given(inventoryService.adjustIn(eq(1L), eq(1L), eq(10L), any())).willReturn(inventoryResponse());
+
+        // when
+        mockMvc.perform(post("/api/v1/warehouses/1/inventories/10/in")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":50,\"counterpartyName\":\"비전전자\"}"))
+                .andExpect(status().isOk());
+
+        // then
+        then(inventoryService).should().adjustIn(1L, 1L, 10L, new InboundRequest(50, null, null, "비전전자"));
+    }
+
+    @Test
+    @DisplayName("출고 실패 - 100자를 넘는 출고처 이름은 400")
+    void adjustOut_counterpartyNameTooLong_returns400() throws Exception {
+        // when & then
+        mockMvc.perform(post("/api/v1/warehouses/1/inventories/10/out")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new OutboundRequest(30, null, null, "가".repeat(101)))))
+                .andExpect(status().isBadRequest());
+        then(inventoryService).shouldHaveNoInteractions();
     }
 }

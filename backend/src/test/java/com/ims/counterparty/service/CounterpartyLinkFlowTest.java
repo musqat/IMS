@@ -8,6 +8,7 @@ import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
+import com.ims.warehouse.service.WarehouseShareService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
 
@@ -39,6 +41,9 @@ class CounterpartyLinkFlowTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @MockitoBean
+    private WarehouseShareService warehouseShareService;
 
     @Autowired
     private TestEntityManager em;

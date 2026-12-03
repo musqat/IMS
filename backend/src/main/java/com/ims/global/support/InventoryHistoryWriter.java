@@ -1,5 +1,6 @@
 package com.ims.global.support;
 
+import com.ims.counterparty.entity.Counterparty;
 import com.ims.inventory.entity.Inventory;
 import com.ims.inventory.entity.InventoryHistory;
 import com.ims.inventory.entity.InventoryHistoryType;
@@ -25,11 +26,21 @@ public class InventoryHistoryWriter {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(Inventory inventory, InventoryHistoryType type, int delta, String memo) {
+        save(inventory, type, delta, memo, null);
+    }
+
+    /** 입고처 · 출고처가 있는 이력 저장. 입고 · 출고 외 타입에 상대가 오면 예외 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void save(Inventory inventory, InventoryHistoryType type, int delta, String memo, Counterparty counterparty) {
+        if (counterparty != null && type != InventoryHistoryType.IN && type != InventoryHistoryType.OUT) {
+            throw new IllegalArgumentException("입고 · 출고 이력에만 상대를 둘 수 있음: " + type);
+        }
         InventoryHistory history = InventoryHistory.builder()
                 .inventory(inventory)
                 .type(type)
                 .delta(delta)
                 .memo(memo)
+                .counterparty(counterparty)
                 .build();
         inventoryHistoryRepository.save(history);
     }

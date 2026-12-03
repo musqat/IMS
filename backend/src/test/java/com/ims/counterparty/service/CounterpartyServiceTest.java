@@ -1,10 +1,12 @@
 package com.ims.counterparty.service;
 
+import com.ims.counterparty.dto.response.CounterpartyOptionResponse;
 import com.ims.counterparty.dto.response.CounterpartyResponse;
 import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.inventory.repository.InventoryHistoryRepository;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.entity.Partnership;
@@ -13,6 +15,8 @@ import com.ims.partnership.repository.PartnershipRepository;
 import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
+import com.ims.warehouse.entity.Warehouse;
+import com.ims.warehouse.service.WarehouseShareService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,6 +52,12 @@ class CounterpartyServiceTest {
 
     @Mock
     private PartnershipService partnershipService;
+
+    @Mock
+    private InventoryHistoryRepository inventoryHistoryRepository;
+
+    @Mock
+    private WarehouseShareService warehouseShareService;
 
     private User owner;
     private User partner;
@@ -350,5 +360,51 @@ class CounterpartyServiceTest {
         assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 99L, "2000000001"))
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("삭제 실패 - 입출고 이력이 참조하는 줄")
+    void delete_inUse() {
+        // given
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(row(11L, "소매 채널", null)));
+        givenAcceptedPartnerships(List.of(), List.of());
+        given(inventoryHistoryRepository.existsByCounterpartyId(11L)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.delete(1L, 11L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_IN_USE);
+        then(counterpartyRepository).should(never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("선택지 - 쓰기 권한이 있는 창고의 소유자 목록을 ID와 이름으로")
+    void getOptions_ownersList() {
+        // given
+        Warehouse warehouse = Warehouse.builder().id(5L).owner(owner).name("서울창고").build();
+        given(warehouseShareService.checkFullAccess(2L, 5L)).willReturn(warehouse);
+        given(counterpartyRepository.findAllByOwnerIdOrderByNameAsc(1L))
+                .willReturn(List.of(row(10L, "비전전자", partner), row(11L, "소매 채널", null)));
+
+        // when
+        List<CounterpartyOptionResponse> options = counterpartyService.getOptions(2L, 5L);
+
+        // then
+        assertThat(options).containsExactly(
+                new CounterpartyOptionResponse(10L, "비전전자"), new CounterpartyOptionResponse(11L, "소매 채널"));
+    }
+
+    @Test
+    @DisplayName("선택지 실패 - 쓰기 권한이 없으면 목록을 읽지 않음")
+    void getOptions_noFullAccess() {
+        // given
+        given(warehouseShareService.checkFullAccess(3L, 5L))
+                .willThrow(new ImsException(ErrorCode.WAREHOUSE_ACCESS_DENIED));
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.getOptions(3L, 5L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_ACCESS_DENIED);
+        then(counterpartyRepository).shouldHaveNoInteractions();
     }
 }
