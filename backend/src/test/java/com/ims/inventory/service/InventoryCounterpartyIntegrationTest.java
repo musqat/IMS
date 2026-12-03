@@ -1,5 +1,6 @@
 package com.ims.inventory.service;
 
+import com.ims.counterparty.dto.response.CounterpartyOptionResponse;
 import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.counterparty.service.CounterpartyService;
@@ -8,6 +9,8 @@ import com.ims.global.exception.ImsException;
 import com.ims.inventory.dto.request.AdjustRequest;
 import com.ims.inventory.dto.request.InboundRequest;
 import com.ims.inventory.dto.request.OutboundRequest;
+import com.ims.inventory.dto.response.InventoryExportRow;
+import com.ims.inventory.dto.response.InventoryHistoryResponse;
 import com.ims.inventory.entity.Inventory;
 import com.ims.inventory.entity.InventoryHistory;
 import com.ims.inventory.entity.InventoryHistoryType;
@@ -35,10 +38,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * 입출고의 입고처 · 출고처가 창고 소유자의 파트너 목록을 따르는지 서비스와 DB를 함께 확인
@@ -160,5 +165,45 @@ class InventoryCounterpartyIntegrationTest {
         // then
         assertThat(histories()).hasSize(2)
                 .allSatisfy(history -> assertThat(history.getCounterparty()).isNull());
+    }
+
+    @Test
+    @DisplayName("선택지 - 전체 권한 파트너는 창고 소유자의 목록, 조회 권한 파트너는 403")
+    void getOptions_byPermission() {
+        // given
+        counterpartyService.create(owner.getId(), "소매 채널");
+        counterpartyService.create(fullPartner.getId(), "물류사의 거래처");
+        warehouseShareRepository.save(WarehouseShare.builder()
+                .warehouse(warehouse).sharedWith(stranger).permission(SharePermission.VIEW).build());
+
+        // when & then
+        assertThat(counterpartyService.getOptions(fullPartner.getId(), warehouse.getId()))
+                .extracting(CounterpartyOptionResponse::name).containsExactly("소매 채널");
+        assertThatThrownBy(() -> counterpartyService.getOptions(stranger.getId(), warehouse.getId()))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_ACCESS_DENIED);
+    }
+
+    @Test
+    @DisplayName("이력 · 엑셀 조회 - 조회 권한 파트너에게도 상대 이름 포함")
+    void history_includesCounterpartyName() {
+        // given
+        warehouseShareRepository.save(WarehouseShare.builder()
+                .warehouse(warehouse).sharedWith(stranger).permission(SharePermission.VIEW).build());
+        inventoryService.adjustOut(owner.getId(), warehouse.getId(), item.getId(),
+                new OutboundRequest(10, "납품", null, "소매 채널"));
+        inventoryService.adjust(owner.getId(), warehouse.getId(), item.getId(), new AdjustRequest(80, "실사"));
+
+        // when
+        List<InventoryHistoryResponse> history = inventoryService
+                .getHistory(stranger.getId(), warehouse.getId(), item.getId(), PageRequest.of(0, 20)).getContent();
+        List<InventoryExportRow> export = inventoryService.getWarehouseHistory(
+                stranger.getId(), warehouse.getId(), null, LocalDate.now().minusDays(1), LocalDate.now());
+
+        // then
+        assertThat(history).extracting(InventoryHistoryResponse::type, InventoryHistoryResponse::counterpartyName)
+                .containsExactly(tuple(InventoryHistoryType.ADJUSTMENT, null), tuple(InventoryHistoryType.OUT, "소매 채널"));
+        assertThat(export).extracting(InventoryExportRow::type, InventoryExportRow::counterpartyName)
+                .containsExactlyInAnyOrder(tuple(InventoryHistoryType.ADJUSTMENT, null), tuple(InventoryHistoryType.OUT, "소매 채널"));
     }
 }

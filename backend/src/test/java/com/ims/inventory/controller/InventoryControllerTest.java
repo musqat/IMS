@@ -227,7 +227,7 @@ class InventoryControllerTest {
     void getHistory_success() throws Exception {
         // given
         InventoryHistoryResponse historyResponse = new InventoryHistoryResponse(
-                1L, InventoryHistoryType.IN, 50, "입고 메모", LocalDateTime.now()
+                1L, InventoryHistoryType.IN, 50, "입고 메모", LocalDateTime.now(), 7L, "비전전자"
         );
         PageImpl<InventoryHistoryResponse> page = new PageImpl<>(
                 List.of(historyResponse),
@@ -239,7 +239,9 @@ class InventoryControllerTest {
         // when & then
         mockMvc.perform(get("/api/v1/warehouses/1/inventories/10/history")
                         .with(authentication(auth(1L))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].counterpartyId").value(7))
+                .andExpect(jsonPath("$.data.content[0].counterpartyName").value("비전전자"));
     }
 
     @Test
@@ -310,7 +312,7 @@ class InventoryControllerTest {
         // given
         given(inventoryService.getWarehouseHistory(eq(1L), eq(1L), any(), any(), any()))
                 .willReturn(List.of(new InventoryExportRow(
-                        "P001", "PCB기판", InventoryHistoryType.IN, 100, LocalDate.of(2026, 8, 1))));
+                        "P001", "PCB기판", InventoryHistoryType.IN, 100, LocalDate.of(2026, 8, 1), "비전전자")));
 
         // when & then
         mockMvc.perform(get("/api/v1/warehouses/1/inventories/histories")
@@ -320,7 +322,8 @@ class InventoryControllerTest {
                         .with(authentication(auth(1L))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].itemCode").value("P001"))
-                .andExpect(jsonPath("$.data[0].delta").value(100));
+                .andExpect(jsonPath("$.data[0].delta").value(100))
+                .andExpect(jsonPath("$.data[0].counterpartyName").value("비전전자"));
     }
 
     @Test

@@ -152,7 +152,7 @@ public class WarehouseShareService {
      * - WarehouseShare에 FULL 권한 있으면 통과
      * - 없으면 접근 거부 예외
      */
-    public void checkFullAccess(Long userId, Long warehouseId) {
+    public Warehouse checkFullAccess(Long userId, Long warehouseId) {
         Warehouse warehouse = warehouseRepository.findById(warehouseId)
                 .orElseThrow(() -> new ImsException(ErrorCode.WAREHOUSE_NOT_FOUND));
 
@@ -160,7 +160,7 @@ public class WarehouseShareService {
             throw new ImsException(ErrorCode.WAREHOUSE_INACTIVE);
         }
 
-        if (warehouse.getOwner().getId().equals(userId)) return;
+        if (warehouse.getOwner().getId().equals(userId)) return warehouse;
 
         WarehouseShare share = warehouseShareRepository
                 .findByWarehouseIdAndSharedWithId(warehouseId, userId)
@@ -169,6 +169,7 @@ public class WarehouseShareService {
         if (share.getPermission() != WarehouseShare.SharePermission.FULL) {
             throw new ImsException(ErrorCode.WAREHOUSE_ACCESS_DENIED);
         }
+        return warehouse;
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.ims.counterparty.service;
 
+import com.ims.counterparty.dto.response.CounterpartyOptionResponse;
 import com.ims.counterparty.dto.response.CounterpartyResponse;
 import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
@@ -14,6 +15,8 @@ import com.ims.partnership.repository.PartnershipRepository;
 import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
+import com.ims.warehouse.entity.Warehouse;
+import com.ims.warehouse.service.WarehouseShareService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +39,21 @@ public class CounterpartyService {
     private final UserRepository userRepository;
     private final PartnershipService partnershipService;
     private final InventoryHistoryRepository inventoryHistoryRepository;
+    private final WarehouseShareService warehouseShareService;
 
     /** 내 목록. 연결 회사와 수락된 파트너십이 함께 있는 줄만 연결됨 */
     public List<CounterpartyResponse> getList(Long ownerId) {
         Map<Long, Long> partnershipIds = acceptedPartnershipIds(ownerId);
         return counterpartyRepository.findAllByOwnerIdOrderByNameAsc(ownerId).stream()
                 .map(counterparty -> toResponse(counterparty, partnershipIds))
+                .toList();
+    }
+
+    /** 입출고 창의 선택지. 쓰기 권한이 있는 창고의 소유자 목록 */
+    public List<CounterpartyOptionResponse> getOptions(Long userId, Long warehouseId) {
+        Warehouse warehouse = warehouseShareService.checkFullAccess(userId, warehouseId);
+        return counterpartyRepository.findAllByOwnerIdOrderByNameAsc(warehouse.getOwner().getId()).stream()
+                .map(CounterpartyOptionResponse::from)
                 .toList();
     }
 
