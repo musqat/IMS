@@ -1,6 +1,11 @@
 import { apiClient, unwrapAs } from './client';
 import { withIdempotencyKey } from './idempotency';
-import type { InventoryResponse, InventoryHistoryResponse, InventoryExportRow, InventoryHistoryType, MaxProducibleResponse, ShortageItemResponse, StockDepletionResponse, Page } from '../types';
+import type { MovementCounterparty, InventoryResponse, InventoryHistoryResponse, InventoryExportRow, InventoryHistoryType, MaxProducibleResponse, ShortageItemResponse, StockDepletionResponse, Page } from '../types';
+
+/** 입고 · 출고 본문. 상대는 고른 줄의 ID나 새 이름 중 하나만 */
+function movementBody(quantity: number, memo?: string, counterparty?: MovementCounterparty) {
+  return { quantity, memo, counterpartyId: counterparty?.id, counterpartyName: counterparty?.name };
+}
 
 export const inventoryApi = {
   getList: (warehouseId: number, keyword?: string, page = 0, size = 20): Promise<Page<InventoryResponse>> =>
@@ -11,11 +16,11 @@ export const inventoryApi = {
   create: (warehouseId: number, itemId: number, quantity: number, safetyStock: number, idempotencyKey?: string): Promise<InventoryResponse> =>
     apiClient.post(`/warehouses/${warehouseId}/inventories`, { itemId, quantity, safetyStock }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
-  stockIn: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/in`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
+  stockIn: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string, counterparty?: MovementCounterparty): Promise<InventoryResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/in`, movementBody(quantity, memo, counterparty), withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
-  stockOut: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
-    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/out`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
+  stockOut: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string, counterparty?: MovementCounterparty): Promise<InventoryResponse> =>
+    apiClient.post(`/warehouses/${warehouseId}/inventories/${itemId}/out`, movementBody(quantity, memo, counterparty), withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),
 
   adjust: (warehouseId: number, itemId: number, quantity: number, memo?: string, idempotencyKey?: string): Promise<InventoryResponse> =>
     apiClient.put(`/warehouses/${warehouseId}/inventories/${itemId}/adjust`, { quantity, memo }, withIdempotencyKey(idempotencyKey)).then(unwrapAs<InventoryResponse>()),

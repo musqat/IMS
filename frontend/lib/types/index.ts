@@ -63,6 +63,18 @@ export interface CounterpartyResponse {
   partnershipId: number | null;
 }
 
+/** 입출고 창의 입고처 · 출고처 선택지 */
+export interface CounterpartyOptionResponse {
+  id: number;
+  name: string;
+}
+
+/** 입출고에 적는 상대. 목록에서 고른 줄이면 id, 목록에 없는 이름이면 name */
+export interface MovementCounterparty {
+  id?: number;
+  name?: string;
+}
+
 export interface WarehouseResponse {
   id: number;
   name: string;
