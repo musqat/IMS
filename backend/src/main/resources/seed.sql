@@ -45,11 +45,11 @@ INSERT INTO seed_ref (k, id) VALUES ('E', (SELECT id FROM users WHERE email = 'e
 -- -----------------------------------------------------------------------------
 -- Partnership
 -- -----------------------------------------------------------------------------
-INSERT INTO partnerships (main_id, sub_id, status, invite_token, alias, created_at, accepted_at) VALUES
-((SELECT id FROM seed_ref WHERE k='E'), (SELECT id FROM seed_ref WHERE k='A'), 'ACCEPTED', gen_random_uuid()::text, 'A(조립파트너)',  NOW() - INTERVAL '95 day', NOW() - INTERVAL '94 day'),
-((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='B'), 'ACCEPTED', gen_random_uuid()::text, '비전전자',       NOW() - INTERVAL '92 day', NOW() - INTERVAL '91 day'),
-((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='C'), 'ACCEPTED', gen_random_uuid()::text, '씨메카닉스',     NOW() - INTERVAL '92 day', NOW() - INTERVAL '91 day'),
-((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='D'), 'PENDING',  gen_random_uuid()::text, NULL,             NOW() - INTERVAL '5 day',  NULL);
+INSERT INTO partnerships (main_id, sub_id, status, invite_token, created_at, accepted_at) VALUES
+((SELECT id FROM seed_ref WHERE k='E'), (SELECT id FROM seed_ref WHERE k='A'), 'ACCEPTED', gen_random_uuid()::text, NOW() - INTERVAL '95 day', NOW() - INTERVAL '94 day'),
+((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='B'), 'ACCEPTED', gen_random_uuid()::text, NOW() - INTERVAL '92 day', NOW() - INTERVAL '91 day'),
+((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='C'), 'ACCEPTED', gen_random_uuid()::text, NOW() - INTERVAL '92 day', NOW() - INTERVAL '91 day'),
+((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='D'), 'PENDING',  gen_random_uuid()::text, NOW() - INTERVAL '5 day',  NULL);
 
 -- -----------------------------------------------------------------------------
 -- Counterparty — 회사별 파트너 목록. 이름은 그 회사가 상대를 부르는 이름

@@ -1,7 +1,6 @@
 package com.ims.partnership.controller;
 
 import com.ims.global.common.ApiResponse;
-import com.ims.partnership.dto.request.AliasRequest;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.dto.response.PartnershipResponse;
@@ -114,16 +113,5 @@ public class PartnershipController {
     ) {
         partnershipService.removePartnership(userId, partnershipId);
         return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
-    /** 별명(alias) 설정 */
-    @PatchMapping("/{partnershipId}/alias")
-    public ResponseEntity<ApiResponse<PartnershipResponse>> updateAlias(
-            @AuthenticationPrincipal Long userId,
-            @PathVariable Long partnershipId,
-            @RequestBody @Valid AliasRequest request
-    ) {
-        PartnershipResponse response = partnershipService.updateAlias(userId, partnershipId, request.alias());
-        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

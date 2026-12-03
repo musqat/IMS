@@ -50,9 +50,6 @@ public class Partnership extends BaseTimeEntity {
      */
     private LocalDateTime inviteExpiresAt;
 
-    @Column
-    private String alias;
-
     private LocalDateTime acceptedAt;
 
     public enum PartnershipStatus {
@@ -79,9 +76,5 @@ public class Partnership extends BaseTimeEntity {
     public void reissueInvite(String token, LocalDateTime expiresAt) {
         this.inviteToken = token;
         this.inviteExpiresAt = expiresAt;
-    }
-
-    public void updateAlias(String alias) {
-        this.alias = alias;
     }
 }

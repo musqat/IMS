@@ -1,56 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import { sharePartnerOptions } from './sharePartners';
-import type { PartnershipResponse } from '@/lib/types';
+import type { CounterpartyResponse } from '@/lib/types';
 
-/** 공유 대상 선택지. 내가 초대한 쪽만 보이던 결함 확인 */
+/** 공유 대상 선택지. 계정으로 연결된 파트너만 공유 대상 */
 describe('sharePartnerOptions', () => {
-  const partnership = (over: Partial<PartnershipResponse>): PartnershipResponse => ({
+  const partner = (over: Partial<CounterpartyResponse>): CounterpartyResponse => ({
     id: 1,
-    mainId: 1,
-    mainCompanyName: 'A사',
-    mainCompanyCode: 'A001',
-    subId: 2,
-    subCompanyName: 'B사',
-    subCompanyCode: 'B001',
-    status: 'ACCEPTED',
-    acceptedAt: null,
-    alias: null,
-    inviteExpiresAt: null,
+    name: 'B사',
+    linked: true,
+    linkedCompanyName: 'B사',
+    linkedCompanyCode: 'B001',
+    partnershipId: 100,
     ...over,
   });
 
-  it('내가 초대한 파트너와 나를 초대한 파트너 모두 포함', () => {
-    const subs = [partnership({ subCompanyCode: 'B001', subCompanyName: 'B사' })];
-    const mains = [partnership({ mainCompanyCode: 'E001', mainCompanyName: 'E사' })];
+  it('연결됨 줄은 초대 방향과 무관하게 모두 포함', () => {
+    const partners = [
+      partner({ id: 1, name: 'B사', linkedCompanyName: 'B사', linkedCompanyCode: 'B001' }),
+      partner({ id: 2, name: 'E사', linkedCompanyName: 'E사', linkedCompanyCode: 'E001' }),
+    ];
 
-    expect(sharePartnerOptions(subs, mains)).toEqual([
+    expect(sharePartnerOptions(partners)).toEqual([
       { companyCode: 'B001', label: 'B사' },
       { companyCode: 'E001', label: 'E사' },
     ]);
   });
 
-  it('수락 전 초대 제외', () => {
-    const subs = [partnership({ status: 'PENDING' })];
+  it('등록만 줄 제외', () => {
+    const partners = [
+      partner({ id: 3, name: '소매 채널', linked: false, linkedCompanyName: null, linkedCompanyCode: null, partnershipId: null }),
+    ];
 
-    expect(sharePartnerOptions(subs, [])).toEqual([]);
+    expect(sharePartnerOptions(partners)).toEqual([]);
   });
 
-  it('별명이 있으면 별명과 회사명 함께 표시', () => {
-    const mains = [partnership({ mainCompanyCode: 'E001', mainCompanyName: 'E사', alias: '이스마트' })];
+  it('내가 부르는 이름이 회사명과 다르면 함께 표시', () => {
+    const partners = [partner({ name: '이스마트', linkedCompanyName: 'E사', linkedCompanyCode: 'E001' })];
 
-    expect(sharePartnerOptions([], mains)).toEqual([{ companyCode: 'E001', label: '이스마트 (E사)' }]);
+    expect(sharePartnerOptions(partners)).toEqual([{ companyCode: 'E001', label: '이스마트 (E사)' }]);
   });
 
-  it('별명이 회사명과 같으면 회사명만', () => {
-    const subs = [partnership({ subCompanyCode: 'B001', subCompanyName: 'B사', alias: 'B사' })];
-
-    expect(sharePartnerOptions(subs, [])).toEqual([{ companyCode: 'B001', label: 'B사' }]);
-  });
-
-  it('같은 회사가 양쪽에 있으면 한 번만', () => {
-    const subs = [partnership({ subCompanyCode: 'B001' })];
-    const mains = [partnership({ mainCompanyCode: 'B001', mainCompanyName: 'B사' })];
-
-    expect(sharePartnerOptions(subs, mains)).toHaveLength(1);
+  it('이름이 회사명과 같으면 회사명만', () => {
+    expect(sharePartnerOptions([partner({})])).toEqual([{ companyCode: 'B001', label: 'B사' }]);
   });
 });

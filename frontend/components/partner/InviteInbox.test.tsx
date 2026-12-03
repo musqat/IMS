@@ -19,7 +19,7 @@ import { InviteInbox } from './InviteInbox';
 const invite: PartnershipResponse = {
   id: 7, mainId: 1, mainCompanyName: '아이테크조립(주)', mainCompanyCode: 'A001',
   subId: 4, subCompanyName: '디로지스(주)', subCompanyCode: 'D001',
-  status: 'PENDING', acceptedAt: null, alias: null, inviteExpiresAt: null,
+  status: 'PENDING', acceptedAt: null, inviteExpiresAt: null,
 } as PartnershipResponse;
 
 function renderInbox() {
