@@ -1,5 +1,6 @@
 package com.ims.global.config;
 
+import com.ims.counterparty.service.CounterpartyBackfill;
 import com.ims.global.common.DependencyHealthService;
 import com.ims.global.scheduler.DemoActivityScheduler;
 import com.ims.global.scheduler.SettlementJobScheduler;
@@ -11,7 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * 기동 작업 — 의존성 연결 → 데모 시드 → 결산 따라잡기 → 오늘 데모 거래
+ * 기동 작업 — 의존성 연결 → 데모 시드 → 파트너 목록 채우기 → 결산 따라잡기 → 오늘 데모 거래
  */
 @Slf4j
 @Component
@@ -21,6 +22,7 @@ public class DataInitializer implements ApplicationRunner {
 
     private final DependencyHealthService dependencyHealthService;
     private final DemoSeeder demoSeeder;
+    private final CounterpartyBackfill counterpartyBackfill;
     private final SettlementJobScheduler settlementJobScheduler;
     private final DemoActivityScheduler demoActivityScheduler;
 
@@ -29,6 +31,7 @@ public class DataInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         step("의존성 연결", this::warmUp);
         step("데모 시드", demoSeeder::seedIfNeeded);
+        step("파트너 목록 채우기", counterpartyBackfill::run);
         step("결산 따라잡기", settlementJobScheduler::catchUp);
         step("데모 거래", demoActivityScheduler::run);
     }
