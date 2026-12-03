@@ -62,7 +62,7 @@ test.describe('창고', () => {
 
     // 공유
     await openShareDialog();
-    await page.getByLabel('파트너 회사').selectOption({ label: `A(조립파트너) (${partner})` });
+    await page.getByLabel('파트너 회사').selectOption({ label: partner });
     await page.getByRole('button', { name: '공유', exact: true }).click();
     await expect(page.getByRole('heading', { name: '창고 공유' })).toHaveCount(0);
 

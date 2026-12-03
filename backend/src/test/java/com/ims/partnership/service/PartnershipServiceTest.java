@@ -453,49 +453,6 @@ class PartnershipServiceTest {
     }
 
     @Test
-    @DisplayName("별명 설정 성공")
-    void updateAlias_success() {
-        // given
-        Partnership partnership = Partnership.builder()
-                .id(1L).main(mainUser).sub(subUser).status(PartnershipStatus.ACCEPTED).build();
-        given(partnershipRepository.findById(1L)).willReturn(Optional.of(partnership));
-
-        // when
-        PartnershipResponse response = partnershipService.updateAlias(mainUser.getId(), 1L, "우리파트너");
-
-        // then
-        assertThat(response.alias()).isEqualTo("우리파트너");
-    }
-
-    @Test
-    @DisplayName("별명 설정 실패 - 관계없는 User")
-    void updateAlias_notMember() {
-        // given
-        Partnership partnership = Partnership.builder()
-                .id(1L).main(mainUser).sub(subUser).status(PartnershipStatus.ACCEPTED).build();
-        given(partnershipRepository.findById(1L)).willReturn(Optional.of(partnership));
-
-        // when & then
-        assertThatThrownBy(() -> partnershipService.updateAlias(999L, 1L, "별명"))
-                .isInstanceOf(ImsException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
-    }
-
-    @Test
-    @DisplayName("별명 설정 실패 - PENDING 상태 (ACCEPTED 아님)")
-    void updateAlias_pendingState() {
-        // given
-        Partnership partnership = Partnership.builder()
-                .id(1L).main(mainUser).sub(subUser).status(PartnershipStatus.PENDING).build();
-        given(partnershipRepository.findById(1L)).willReturn(Optional.of(partnership));
-
-        // when & then
-        assertThatThrownBy(() -> partnershipService.updateAlias(mainUser.getId(), 1L, "별명"))
-                .isInstanceOf(ImsException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PARTNERSHIP_NOT_ACCEPTED);
-    }
-
-    @Test
     @DisplayName("파트너십 해제 실패 - PENDING 상태 (cancelInvite로만 취소 가능)")
     void removePartnership_pendingState() {
         // given

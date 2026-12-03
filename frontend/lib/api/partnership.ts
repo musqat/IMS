@@ -21,15 +21,6 @@ export const partnershipApi = {
   declineInvite: (partnershipId: number): Promise<void> =>
     apiClient.post(`/partnerships/${partnershipId}/decline`).then(() => {}),
 
-  getSubs: (): Promise<PartnershipResponse[]> =>
-    apiClient.get('/partnerships/subs').then(unwrapAs<PartnershipResponse[]>()),
-
-  getMains: (): Promise<PartnershipResponse[]> =>
-    apiClient.get('/partnerships/mains').then(unwrapAs<PartnershipResponse[]>()),
-
-  updateAlias: (partnershipId: number, alias: string): Promise<PartnershipResponse> =>
-    apiClient.patch(`/partnerships/${partnershipId}/alias`, { alias }).then(unwrapAs<PartnershipResponse>()),
-
   remove: (partnershipId: number): Promise<void> =>
     apiClient.delete(`/partnerships/${partnershipId}`).then(() => {}),
 };

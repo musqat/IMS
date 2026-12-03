@@ -144,7 +144,7 @@ export default function WarehouseDetailPage() {
         // 실패를 빈 배열로 흘리면 "등록된 재고가 없습니다"로 보인다
         <ErrorState message="재고 목록을 불러오지 못했습니다." onRetry={inventoriesQuery.refetch} />
       ) : (
-        <InventoryTable warehouseId={warehouseId} items={filteredInventories} viewOnly={isViewOnly} />
+        <InventoryTable warehouseId={warehouseId} items={filteredInventories} viewOnly={isViewOnly} isOwner={isOwner} />
       )}
 
       {/* 재고가 로드된 뒤에만 렌더한다. 품목 선택지를 재고 목록에서 뽑기 때문 */}

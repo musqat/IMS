@@ -49,9 +49,30 @@ export interface PartnershipResponse {
   subCompanyCode: string;
   status: 'PENDING' | 'ACCEPTED';
   acceptedAt: string | null;
-  alias: string | null;
   /** PENDING 초대의 만료 시각. 수락된 초대와 TTL 이전 데이터는 null */
   inviteExpiresAt: string | null;
+}
+
+/** 파트너 목록의 한 줄. 연결됨이 아니면 회사 정보와 파트너십 ID는 null */
+export interface CounterpartyResponse {
+  id: number;
+  name: string;
+  linked: boolean;
+  linkedCompanyName: string | null;
+  linkedCompanyCode: string | null;
+  partnershipId: number | null;
+}
+
+/** 입출고 창의 입고처 · 출고처 선택지 */
+export interface CounterpartyOptionResponse {
+  id: number;
+  name: string;
+}
+
+/** 입출고에 적는 상대. 목록에서 고른 줄이면 id, 목록에 없는 이름이면 name */
+export interface MovementCounterparty {
+  id?: number;
+  name?: string;
 }
 
 export interface WarehouseResponse {
@@ -129,6 +150,9 @@ export interface InventoryHistoryResponse {
   delta: number;
   memo: string | null;
   createdAt: string;
+  /** 입고처 · 출고처. 창고 소유자가 부르는 이름, 없으면 null */
+  counterpartyId: number | null;
+  counterpartyName: string | null;
 }
 
 export interface InventoryExportRow {
@@ -137,6 +161,7 @@ export interface InventoryExportRow {
   type: InventoryHistoryType;
   delta: number;
   date: string; // 'YYYY-MM-DD'
+  counterpartyName: string | null;
 }
 
 export interface MaxProducibleResponse {

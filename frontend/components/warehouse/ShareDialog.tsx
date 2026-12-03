@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useShareWarehouse } from '@/hooks/mutations/useWarehouseMutations';
-import { useMainPartnerships, useSubPartnerships } from '@/hooks/queries/usePartnerships';
+import { useCounterparties } from '@/hooks/queries/useCounterparties';
 import { cn } from '@/lib/utils';
 import { sharePartnerOptions } from '@/lib/utils/sharePartners';
 import { CurrentShareList } from './CurrentShareList';
@@ -20,10 +20,9 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
   const [companyCode, setCompanyCode] = useState('');
   const [permission, setPermission] = useState<'VIEW' | 'FULL'>('VIEW');
   const { mutateAsync, isPending } = useShareWarehouse();
-  const { data: subs = [] } = useSubPartnerships();
-  const { data: mains = [] } = useMainPartnerships();
+  const { data: partners = [] } = useCounterparties();
 
-  const partnerOptions = sharePartnerOptions(subs, mains);
+  const partnerOptions = sharePartnerOptions(partners);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +59,7 @@ export function ShareDialog({ open, onClose, warehouseId }: Props) {
               ))}
             </select>
             {partnerOptions.length === 0 && (
-              <p className="text-xs text-stone-400">수락된 파트너십이 없습니다.</p>
+              <p className="text-xs text-stone-400">연결된 파트너가 없습니다.</p>
             )}
           </div>
           <div className="space-y-1.5">

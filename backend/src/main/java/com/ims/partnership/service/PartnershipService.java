@@ -217,27 +217,6 @@ public class PartnershipService {
     }
 
     /**
-     * 파트너십에 별명(alias) 설정
-     */
-    @Transactional
-    public PartnershipResponse updateAlias(Long userId, Long partnershipId, String alias) {
-        Partnership partnership = partnershipRepository.findById(partnershipId)
-                .orElseThrow(() -> new ImsException(ErrorCode.PARTNERSHIP_NOT_FOUND));
-
-        boolean isMember = partnership.getMain().getId().equals(userId)
-                || partnership.getSub().getId().equals(userId);
-        if (!isMember) {
-            throw new ImsException(ErrorCode.FORBIDDEN);
-        }
-        if (partnership.getStatus() != PartnershipStatus.ACCEPTED) {
-            throw new ImsException(ErrorCode.PARTNERSHIP_NOT_ACCEPTED);
-        }
-
-        partnership.updateAlias(alias);
-        return PartnershipResponse.from(partnership);
-    }
-
-    /**
      * 파트너십 해제
      */
     @Transactional

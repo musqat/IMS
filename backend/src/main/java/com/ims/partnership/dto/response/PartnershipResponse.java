@@ -14,7 +14,6 @@ public record PartnershipResponse(
         String subCompanyCode,
         String status,
         LocalDateTime acceptedAt,
-        String alias,
         LocalDateTime inviteExpiresAt
 ) {
     public static PartnershipResponse from(Partnership partnership) {
@@ -28,7 +27,6 @@ public record PartnershipResponse(
                 partnership.getSub().getCompanyCode(),
                 partnership.getStatus().name(),
                 partnership.getAcceptedAt(),
-                partnership.getAlias(),
                 partnership.getInviteExpiresAt()
         );
     }

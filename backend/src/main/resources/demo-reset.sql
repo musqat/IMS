@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 데모 데이터 삭제 — 날짜가 밀린 시드를 다시 넣기 전에 실행
--- 데모 계정 다섯의 창고 · 품목에 딸린 행 전부, 방문자 계정과 이어진 파트너십 · 공유 삭제
+-- 데모 계정 다섯의 창고 · 품목 · 파트너 목록에 딸린 행 전부, 방문자 계정과 이어진 파트너십 · 공유 삭제
 -- 데모 계정 행은 남김(ID가 그대로라 로그인 중인 세션 유지). 방문자 계정과 방문자 소유 창고 · 품목도 남김
 -- =============================================================================
 
@@ -39,6 +39,7 @@ DELETE FROM warehouses WHERE id IN (SELECT id FROM demo_warehouses);
 
 DELETE FROM partnerships
     WHERE main_id IN (SELECT id FROM demo_users) OR sub_id IN (SELECT id FROM demo_users);
+DELETE FROM counterparties WHERE owner_id IN (SELECT id FROM demo_users);
 DELETE FROM idempotency_records WHERE user_id IN (SELECT id FROM demo_users);
 
 DROP TABLE demo_users;

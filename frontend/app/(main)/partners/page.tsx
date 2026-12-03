@@ -1,31 +1,25 @@
 'use client';
 import { useState } from 'react';
-import {
-  useSubPartnerships,
-  useMainPartnerships,
-  useReceivedInvites,
-  useSentInvites,
-} from '@/hooks/queries/usePartnerships';
+import { useReceivedInvites, useSentInvites } from '@/hooks/queries/usePartnerships';
+import { useCounterparties } from '@/hooks/queries/useCounterparties';
 import { PartnerList } from '@/components/partner/PartnerList';
 import { InviteInbox } from '@/components/partner/InviteInbox';
 import { InviteDialog } from '@/components/partner/InviteDialog';
+import { PartnerNameDialog } from '@/components/partner/PartnerNameDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isQueryFailed } from '@/lib/utils/queryState';
-import { UserPlus } from 'lucide-react';
+import { Plus, UserPlus } from 'lucide-react';
 
 export default function PartnersPage() {
-  const subsQuery = useSubPartnerships();
-  const mainsQuery = useMainPartnerships();
+  const partnersQuery = useCounterparties();
   const receivedQuery = useReceivedInvites();
   const sentQuery = useSentInvites();
 
   const [inviteOpen, setInviteOpen] = useState(false);
-
-  const isLoading = subsQuery.isLoading || mainsQuery.isLoading;
-  const partnersFailed = isQueryFailed(subsQuery) || isQueryFailed(mainsQuery);
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   // 초대 조회가 실패하면 빈 목록과 구분이 안 된다.
   const invitesFailed = isQueryFailed(receivedQuery) || isQueryFailed(sentQuery);
@@ -34,22 +28,22 @@ export default function PartnersPage() {
     receivedQuery.refetch();
     sentQuery.refetch();
   };
-  const retryPartners = () => {
-    subsQuery.refetch();
-    mainsQuery.refetch();
-  };
-
-  const partners = [...(subsQuery.data ?? []), ...(mainsQuery.data ?? [])];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-stone-900">파트너</h1>
-        {/* 토큰 붙여넣기 수락은 뺐다. 받은 초대가 아래에 뜨고 버튼으로 수락한다 */}
-        <Button onClick={() => setInviteOpen(true)}>
-          <UserPlus className="h-4 w-4 mr-2" />
-          파트너 초대
-        </Button>
+        <div className="flex items-center gap-2">
+          {/* 계정이 없는 상대는 이름만 등록, 계정이 있는 상대는 회사 코드로 초대 */}
+          <Button variant="outline" onClick={() => setRegisterOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            파트너 등록
+          </Button>
+          <Button onClick={() => setInviteOpen(true)}>
+            <UserPlus className="h-4 w-4 mr-2" />
+            파트너 초대
+          </Button>
+        </div>
       </div>
 
       {invitesFailed ? (
@@ -69,16 +63,16 @@ export default function PartnersPage() {
         </>
       )}
 
-      {partnersFailed ? (
+      {isQueryFailed(partnersQuery) ? (
         <Card className="border-stone-200">
           <CardContent className="pt-6">
             <ErrorState
               message="파트너 목록을 불러오지 못했습니다."
-              onRetry={retryPartners}
+              onRetry={() => partnersQuery.refetch()}
             />
           </CardContent>
         </Card>
-      ) : isLoading ? (
+      ) : partnersQuery.isLoading ? (
         <div>
           <Skeleton className="h-6 w-24 mb-3" />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -88,10 +82,11 @@ export default function PartnersPage() {
           </div>
         </div>
       ) : (
-        <PartnerList title="내 파트너사" partnerships={partners} />
+        <PartnerList title="내 파트너사" partners={partnersQuery.data ?? []} />
       )}
 
       <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+      {registerOpen && <PartnerNameDialog open onClose={() => setRegisterOpen(false)} />}
     </div>
   );
 }
