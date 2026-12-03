@@ -14,9 +14,11 @@ interface Props {
   warehouseId: number;
   items: InventoryResponse[];
   viewOnly?: boolean;
+  /** 창고 소유자 화면이면 이력의 상대 이름이 파트너 목록으로 이동 */
+  isOwner?: boolean;
 }
 
-export function InventoryTable({ warehouseId, items, viewOnly = false }: Props) {
+export function InventoryTable({ warehouseId, items, viewOnly = false, isOwner = false }: Props) {
   const [selected, setSelected] = useState<InventoryResponse | null>(null);
   const [dialog, setDialog] = useState<DialogType>(null);
 
@@ -118,6 +120,7 @@ export function InventoryTable({ warehouseId, items, viewOnly = false }: Props) 
           warehouseId={warehouseId}
           itemId={selected.itemId}
           itemName={selected.itemName}
+          linkCounterparty={isOwner}
         />
       )}
     </>

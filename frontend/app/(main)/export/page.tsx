@@ -12,7 +12,7 @@ import {
   Download,
   Loader2,
 } from 'lucide-react';
-import { downloadXlsx } from '@/lib/utils/exportXlsx';
+import { downloadXlsx, type PivotGroup } from '@/lib/utils/exportXlsx';
 import { toLocalDateString, monthsAgo } from '@/lib/utils/date';
 import { getApiError } from '@/lib/api/client';
 import { toast } from 'sonner';
@@ -77,11 +77,13 @@ export default function ExportPage() {
     }
   };
 
-  const handleExport = (types: InventoryHistoryType[], sheetName: string, filename: string, absValue = false) =>
+  const handleExport = (
+    types: InventoryHistoryType[], sheetName: string, filename: string, absValue = false, group: PivotGroup = 'item',
+  ) =>
     run(sheetName, async () => {
       if (!warehouseId) return;
       const rows = await inventoryApi.getWarehouseHistory(warehouseId, types, from, to);
-      await downloadXlsx([{ rows, name: sheetName, absValue }], `${filename}_${from}_${to}.xlsx`);
+      await downloadXlsx([{ rows, name: sheetName, absValue, group }], `${filename}_${from}_${to}.xlsx`);
       toast.success(`${sheetName} 다운로드 완료`);
     });
 
@@ -105,6 +107,8 @@ export default function ExportPage() {
           { rows: outRows,   name: '출고내역',   absValue: true  },
           { rows: prodRows,  name: '생산차감',   absValue: true  },
           { rows: inOutRows, name: '입출고합산', absValue: false },
+          { rows: inRows,    name: '입고처별',   absValue: false, group: 'counterparty' },
+          { rows: outRows,   name: '출고처별',   absValue: true,  group: 'counterparty' },
         ],
         `전체통합_${from}_${to}.xlsx`,
       );
@@ -143,6 +147,22 @@ export default function ExportPage() {
       icon: <LayoutList className="h-4 w-4" />,
       iconBg: 'bg-violet-50 text-violet-500',
       onClick: () => handleExport(['IN', 'OUT'], '입출고합산', '입출고합산'),
+    },
+    {
+      key: '입고처별',
+      title: '입고처별 입고',
+      desc: '날짜별 파트너 입고 수량',
+      icon: <ArrowDownToLine className="h-4 w-4" />,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      onClick: () => handleExport(['IN'], '입고처별', '입고처별입고', false, 'counterparty'),
+    },
+    {
+      key: '출고처별',
+      title: '출고처별 출고',
+      desc: '날짜별 파트너 출고 수량',
+      icon: <ArrowUpFromLine className="h-4 w-4" />,
+      iconBg: 'bg-rose-50 text-rose-500',
+      onClick: () => handleExport(['OUT'], '출고처별', '출고처별출고', true, 'counterparty'),
     },
   ];
 
@@ -237,7 +257,7 @@ export default function ExportPage() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-stone-800">전체 통합</p>
-          <p className="text-xs text-stone-400 mt-0.5">입고 / 출고 / 생산차감 / 합산 내역</p>
+          <p className="text-xs text-stone-400 mt-0.5">입고 / 출고 / 생산차감 / 합산 / 입고처별 / 출고처별 내역</p>
         </div>
         <Button
           size="sm"

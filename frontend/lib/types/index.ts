@@ -150,6 +150,9 @@ export interface InventoryHistoryResponse {
   delta: number;
   memo: string | null;
   createdAt: string;
+  /** 입고처 · 출고처. 창고 소유자가 부르는 이름, 없으면 null */
+  counterpartyId: number | null;
+  counterpartyName: string | null;
 }
 
 export interface InventoryExportRow {
@@ -158,6 +161,7 @@ export interface InventoryExportRow {
   type: InventoryHistoryType;
   delta: number;
   date: string; // 'YYYY-MM-DD'
+  counterpartyName: string | null;
 }
 
 export interface MaxProducibleResponse {
