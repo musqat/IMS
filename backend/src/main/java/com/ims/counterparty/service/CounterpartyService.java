@@ -5,9 +5,13 @@ import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.partnership.dto.request.InviteRequest;
+import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.entity.Partnership;
 import com.ims.partnership.entity.Partnership.PartnershipStatus;
 import com.ims.partnership.repository.PartnershipRepository;
+import com.ims.partnership.service.PartnershipService;
+import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * CounterpartyService는 회사별 파트너 목록의 조회 · 등록 · 수정 · 삭제 담당
@@ -28,6 +33,7 @@ public class CounterpartyService {
     private final CounterpartyRepository counterpartyRepository;
     private final PartnershipRepository partnershipRepository;
     private final UserRepository userRepository;
+    private final PartnershipService partnershipService;
 
     /** 내 목록. 연결 회사와 수락된 파트너십이 함께 있는 줄만 연결됨 */
     public List<CounterpartyResponse> getList(Long ownerId) {
@@ -72,6 +78,29 @@ public class CounterpartyService {
             throw new ImsException(ErrorCode.COUNTERPARTY_LINKED);
         }
         counterpartyRepository.delete(counterparty);
+    }
+
+    /**
+     * 등록만 줄에서 회사 코드로 연결 초대
+     * 줄에 대상 회사를 먼저 적어 두어 수락 때 같은 줄이 연결됨 상태로 전환
+     */
+    @Transactional
+    public InviteResponse inviteLink(Long ownerId, Long counterpartyId, String companyCode) {
+        Counterparty counterparty = getOwned(ownerId, counterpartyId);
+        User target = userRepository.findByCompanyCode(companyCode)
+                .orElseThrow(() -> new ImsException(ErrorCode.USER_NOT_FOUND));
+        if (target.getId().equals(ownerId)) {
+            throw new ImsException(ErrorCode.SELF_INVITE);
+        }
+        if (isLinked(counterparty, acceptedPartnershipIds(ownerId))) {
+            throw new ImsException(ErrorCode.COUNTERPARTY_ALREADY_LINKED);
+        }
+        Optional<Counterparty> holder = counterpartyRepository.findByOwnerIdAndLinkedUserId(ownerId, target.getId());
+        if (holder.isPresent() && !holder.get().getId().equals(counterpartyId)) {
+            throw new ImsException(ErrorCode.COUNTERPARTY_COMPANY_TAKEN);
+        }
+        counterparty.linkTo(target);
+        return partnershipService.invite(ownerId, new InviteRequest(companyCode));
     }
 
     private Counterparty getOwned(Long ownerId, Long counterpartyId) {

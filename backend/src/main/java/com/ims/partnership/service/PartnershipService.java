@@ -1,5 +1,6 @@
 package com.ims.partnership.service;
 
+import com.ims.counterparty.service.CounterpartyLinker;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.ShareHistoryWriter;
@@ -30,6 +31,7 @@ public class PartnershipService {
     private final UserRepository userRepository;
     private final WarehouseShareRepository warehouseShareRepository;
     private final ShareHistoryWriter shareHistoryWriter;
+    private final CounterpartyLinker counterpartyLinker;
 
     /** 초대 링크 유효 기간. 오래된 링크가 언제든 수락되는 것을 막는다 */
     private static final int INVITE_VALID_DAYS = 7;
@@ -136,7 +138,7 @@ public class PartnershipService {
                 .orElseThrow(() -> new ImsException(ErrorCode.INVALID_INVITE_TOKEN));
 
         validateAcceptable(partnership, subId);
-        partnership.accept();
+        acceptAndLink(partnership);
 
         return PartnershipResponse.from(partnership);
     }
@@ -152,9 +154,16 @@ public class PartnershipService {
                 .orElseThrow(() -> new ImsException(ErrorCode.PARTNERSHIP_NOT_FOUND));
 
         validateAcceptable(partnership, subId);
-        partnership.accept();
+        acceptAndLink(partnership);
 
         return PartnershipResponse.from(partnership);
+    }
+
+    /** 수락 처리와 양쪽 파트너 목록의 상대 줄 확보 */
+    private void acceptAndLink(Partnership partnership) {
+        partnership.accept();
+        counterpartyLinker.ensureLinked(partnership.getMain(), partnership.getSub());
+        counterpartyLinker.ensureLinked(partnership.getSub(), partnership.getMain());
     }
 
     /**

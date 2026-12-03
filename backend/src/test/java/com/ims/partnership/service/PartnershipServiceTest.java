@@ -1,5 +1,6 @@
 package com.ims.partnership.service;
 
+import com.ims.counterparty.service.CounterpartyLinker;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.ShareHistoryWriter;
@@ -48,6 +49,9 @@ class PartnershipServiceTest {
 
     @Mock
     private ShareHistoryWriter shareHistoryWriter;
+
+    @Mock
+    private CounterpartyLinker counterpartyLinker;
 
     private User mainUser;
     private User subUser;
@@ -193,6 +197,57 @@ class PartnershipServiceTest {
 
         // then
         assertThat(response.status()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    @DisplayName("토큰 수락 - 양쪽 파트너 목록에 상대 줄 확보")
+    void accept_linksCounterpartiesBothWays() {
+        // given
+        Partnership pending = Partnership.builder()
+                .id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.PENDING).inviteToken("valid-token").build();
+        given(partnershipRepository.findByInviteToken("valid-token")).willReturn(Optional.of(pending));
+
+        // when
+        partnershipService.accept(2L, "valid-token");
+
+        // then
+        then(counterpartyLinker).should().ensureLinked(mainUser, subUser);
+        then(counterpartyLinker).should().ensureLinked(subUser, mainUser);
+    }
+
+    @Test
+    @DisplayName("수신함 수락 - 양쪽 파트너 목록에 상대 줄 확보")
+    void acceptById_linksCounterpartiesBothWays() {
+        // given
+        Partnership pending = Partnership.builder()
+                .id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.PENDING).inviteToken("valid-token").build();
+        given(partnershipRepository.findById(1L)).willReturn(Optional.of(pending));
+
+        // when
+        partnershipService.acceptById(2L, 1L);
+
+        // then
+        then(counterpartyLinker).should().ensureLinked(mainUser, subUser);
+        then(counterpartyLinker).should().ensureLinked(subUser, mainUser);
+    }
+
+    @Test
+    @DisplayName("수락 실패 - 파트너 목록은 그대로")
+    void accept_fails_noCounterpartyChange() {
+        // given
+        Partnership pending = Partnership.builder()
+                .id(1L).main(mainUser).sub(subUser)
+                .status(PartnershipStatus.PENDING).inviteToken("valid-token")
+                .inviteExpiresAt(LocalDateTime.now().minusDays(1)).build();
+        given(partnershipRepository.findByInviteToken("valid-token")).willReturn(Optional.of(pending));
+
+        // when & then
+        assertThatThrownBy(() -> partnershipService.accept(2L, "valid-token"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EXPIRED_INVITE_TOKEN);
+        then(counterpartyLinker).shouldHaveNoInteractions();
     }
 
     @Test

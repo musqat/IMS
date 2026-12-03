@@ -8,6 +8,8 @@ import com.ims.global.config.SecurityConfig;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.security.JwtProvider;
+import com.ims.partnership.dto.request.InviteRequest;
+import com.ims.partnership.dto.response.InviteResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -184,5 +186,49 @@ class CounterpartyControllerTest {
         mockMvc.perform(delete("/api/v1/counterparties/10").with(authentication(auth(1L))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("COUNTERPARTY_LINKED"));
+    }
+
+    @Test
+    @DisplayName("연결 초대 성공 - 201과 초대 토큰")
+    void inviteLink_success() throws Exception {
+        // given
+        given(counterpartyService.inviteLink(1L, 11L, "2000000001"))
+                .willReturn(new InviteResponse(100L, "invite-token"));
+
+        // when & then
+        mockMvc.perform(post("/api/v1/counterparties/11/invite")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new InviteRequest("2000000001"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.partnershipId").value(100))
+                .andExpect(jsonPath("$.data.inviteToken").value("invite-token"));
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 빈 회사 코드는 400")
+    void inviteLink_blankCode() throws Exception {
+        // when & then
+        mockMvc.perform(post("/api/v1/counterparties/11/invite")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new InviteRequest(""))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 다른 줄에 적힌 회사는 409와 에러 코드")
+    void inviteLink_companyTaken() throws Exception {
+        // given
+        given(counterpartyService.inviteLink(1L, 11L, "2000000001"))
+                .willThrow(new ImsException(ErrorCode.COUNTERPARTY_COMPANY_TAKEN));
+
+        // when & then
+        mockMvc.perform(post("/api/v1/counterparties/11/invite")
+                        .with(authentication(auth(1L)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new InviteRequest("2000000001"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COUNTERPARTY_COMPANY_TAKEN"));
     }
 }

@@ -5,9 +5,12 @@ import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.partnership.dto.request.InviteRequest;
+import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.entity.Partnership;
 import com.ims.partnership.entity.Partnership.PartnershipStatus;
 import com.ims.partnership.repository.PartnershipRepository;
+import com.ims.partnership.service.PartnershipService;
 import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +45,9 @@ class CounterpartyServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private PartnershipService partnershipService;
 
     private User owner;
     private User partner;
@@ -230,5 +236,119 @@ class CounterpartyServiceTest {
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_LINKED);
         then(counterpartyRepository).should(never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("연결 초대 - 줄에 대상 회사를 적고 초대 발송")
+    void inviteLink_setsTargetThenInvites() {
+        // given
+        Counterparty counterparty = row(11L, "비전전자", null);
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(counterparty));
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(partner));
+        givenAcceptedPartnerships(List.of(), List.of());
+        given(counterpartyRepository.findByOwnerIdAndLinkedUserId(1L, 2L)).willReturn(Optional.empty());
+        given(partnershipService.invite(1L, new InviteRequest("2000000001")))
+                .willReturn(new InviteResponse(100L, "token"));
+
+        // when
+        InviteResponse response = counterpartyService.inviteLink(1L, 11L, "2000000001");
+
+        // then
+        assertThat(response.partnershipId()).isEqualTo(100L);
+        assertThat(counterparty.getLinkedUser()).isEqualTo(partner);
+    }
+
+    @Test
+    @DisplayName("연결 초대 - 같은 회사로 다시 초대")
+    void inviteLink_sameTargetAgain_invites() {
+        // given
+        Counterparty counterparty = row(11L, "비전전자", partner);
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(counterparty));
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(partner));
+        givenAcceptedPartnerships(List.of(), List.of());
+        given(counterpartyRepository.findByOwnerIdAndLinkedUserId(1L, 2L)).willReturn(Optional.of(counterparty));
+        given(partnershipService.invite(1L, new InviteRequest("2000000001")))
+                .willReturn(new InviteResponse(101L, "token"));
+
+        // when
+        InviteResponse response = counterpartyService.inviteLink(1L, 11L, "2000000001");
+
+        // then
+        assertThat(response.partnershipId()).isEqualTo(101L);
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 없는 회사 코드")
+    void inviteLink_unknownCompany() {
+        // given
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(row(11L, "비전전자", null)));
+        given(userRepository.findByCompanyCode("9999999999")).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 11L, "9999999999"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
+        then(partnershipService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 자기 회사 코드")
+    void inviteLink_self() {
+        // given
+        Counterparty counterparty = row(11L, "비전전자", null);
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(counterparty));
+        given(userRepository.findByCompanyCode("1000000001")).willReturn(Optional.of(owner));
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 11L, "1000000001"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SELF_INVITE);
+        assertThat(counterparty.getLinkedUser()).isNull();
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 이미 연결됨 상태인 줄")
+    void inviteLink_alreadyLinked() {
+        // given
+        given(counterpartyRepository.findByIdAndOwnerId(10L, 1L)).willReturn(Optional.of(row(10L, "B사", partner)));
+        given(userRepository.findByCompanyCode("3000000001")).willReturn(Optional.of(exPartner));
+        givenAcceptedPartnerships(List.of(accepted(100L, owner, partner)), List.of());
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 10L, "3000000001"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_ALREADY_LINKED);
+        then(partnershipService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 대상 회사가 이미 다른 줄에 적혀 있음")
+    void inviteLink_companyTakenByAnotherRow() {
+        // given
+        Counterparty counterparty = row(11L, "비전전자", null);
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(counterparty));
+        given(userRepository.findByCompanyCode("2000000001")).willReturn(Optional.of(partner));
+        givenAcceptedPartnerships(List.of(), List.of());
+        given(counterpartyRepository.findByOwnerIdAndLinkedUserId(1L, 2L))
+                .willReturn(Optional.of(row(10L, "B사", partner)));
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 11L, "2000000001"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_COMPANY_TAKEN);
+        assertThat(counterparty.getLinkedUser()).isNull();
+        then(partnershipService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("연결 초대 실패 - 남의 줄은 없는 줄과 같은 응답")
+    void inviteLink_notOwned() {
+        // given
+        given(counterpartyRepository.findByIdAndOwnerId(99L, 1L)).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 99L, "2000000001"))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_NOT_FOUND);
     }
 }

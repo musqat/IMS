@@ -24,7 +24,9 @@ public interface PartnershipRepository extends JpaRepository<Partnership, Long> 
     @EntityGraph(attributePaths = {"main", "sub"})
     List<Partnership> findAllBySubIdAndStatus(Long subId, PartnershipStatus status);
 
-    /** 중복 초대 방지 (PENDING 포함 이미 관계 존재 여부) */
+    /** 상태별 전체 목록 */
+    @EntityGraph(attributePaths = {"main", "sub"})
+    List<Partnership> findAllByStatus(PartnershipStatus status);
 
     /** 재초대 판정용 — 만료 여부를 보려면 엔티티가 필요하다 */
     Optional<Partnership> findByMainIdAndSubId(Long mainId, Long subId);

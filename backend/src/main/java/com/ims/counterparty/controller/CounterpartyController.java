@@ -4,6 +4,8 @@ import com.ims.counterparty.dto.request.CounterpartyRequest;
 import com.ims.counterparty.dto.response.CounterpartyResponse;
 import com.ims.counterparty.service.CounterpartyService;
 import com.ims.global.common.ApiResponse;
+import com.ims.partnership.dto.request.InviteRequest;
+import com.ims.partnership.dto.response.InviteResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -57,5 +59,16 @@ public class CounterpartyController {
     ) {
         counterpartyService.delete(userId, counterpartyId);
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    /** 등록만 파트너에게 회사 코드로 연결 초대 */
+    @PostMapping("/{counterpartyId}/invite")
+    public ResponseEntity<ApiResponse<InviteResponse>> inviteLink(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long counterpartyId,
+            @RequestBody @Valid InviteRequest request
+    ) {
+        InviteResponse response = counterpartyService.inviteLink(userId, counterpartyId, request.companyCode());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 }
