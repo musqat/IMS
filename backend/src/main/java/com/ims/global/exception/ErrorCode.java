@@ -36,6 +36,11 @@ public enum ErrorCode {
     PARTNERSHIP_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 파트너십입니다."),
     PARTNERSHIP_NOT_ACCEPTED(HttpStatus.BAD_REQUEST, "수락된 파트너십에만 가능한 작업입니다."),
 
+    // counterparty
+    COUNTERPARTY_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 파트너입니다."),
+    DUPLICATE_COUNTERPARTY_NAME(HttpStatus.CONFLICT, "이미 같은 이름의 파트너가 있습니다."),
+    COUNTERPARTY_LINKED(HttpStatus.CONFLICT, "연결된 파트너는 삭제할 수 없습니다. 먼저 파트너십을 해제하세요."),
+
     // warehouse
     WAREHOUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 창고입니다."),
     WAREHOUSE_NOT_OWNED(HttpStatus.FORBIDDEN, "해당 창고를 소유하고 있지 않습니다."),
