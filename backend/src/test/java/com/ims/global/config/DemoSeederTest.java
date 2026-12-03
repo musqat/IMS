@@ -47,7 +47,7 @@ class DemoSeederTest {
     }
 
     @Test
-    @DisplayName("데모 계정 없음 - 계정 다섯과 시드 적재")
+    @DisplayName("데모 계정 없음 - 계정 다섯과 시드 적재, 메인 계정의 파트너 셋은 연결된 줄")
     void seedIfNeeded_empty_appliesSeed() {
         // when
         demoSeeder.seedIfNeeded();
@@ -56,6 +56,10 @@ class DemoSeederTest {
         assertThat(countDemoUsers()).isEqualTo(5);
         assertThat(countDemoWarehouses()).isEqualTo(5);
         assertThat(count("production_records")).isPositive();
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT c.name FROM counterparties c JOIN users u ON u.id = c.owner_id "
+                        + "WHERE u.email = 'a@ims.dev' AND c.linked_user_id IS NOT NULL ORDER BY c.name", String.class))
+                .containsExactly("비전전자", "씨메카닉스", "이스마트코리아(주)");
     }
 
     @Test
@@ -90,6 +94,10 @@ class DemoSeederTest {
                 + "VALUES (?, ?, 'ACCEPTED', 'visitor-token', NOW())", mainId, visitor.getId());
         jdbcTemplate.update("INSERT INTO warehouse_shares (warehouse_id, shared_with_id, permission, created_at) "
                 + "VALUES (?, ?, 'VIEW', NOW())", visitorWarehouse.getId(), mainId);
+        jdbcTemplate.update("INSERT INTO counterparties (owner_id, name, linked_user_id, created_at) VALUES (?, '방문자', ?, NOW())",
+                mainId, visitor.getId());
+        jdbcTemplate.update("INSERT INTO counterparties (owner_id, name, linked_user_id, created_at) VALUES (?, '데모 조립사', ?, NOW())",
+                visitor.getId(), mainId);
         jdbcTemplate.update("UPDATE users SET password = 'changed', company_name = '바뀐 이름' WHERE id = ?", mainId);
         jdbcTemplate.update("UPDATE inventory_histories SET created_at = created_at - INTERVAL '30 day'");
 
@@ -110,6 +118,11 @@ class DemoSeederTest {
                 "SELECT COUNT(*) FROM partnerships WHERE sub_id = ?", Long.class, visitor.getId())).isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM warehouse_shares WHERE warehouse_id = ?", Long.class, visitorWarehouse.getId())).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM counterparties c JOIN users u ON u.id = c.owner_id WHERE u.email LIKE '%@ims.dev'",
+                Long.class)).isEqualTo(6);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM counterparties WHERE owner_id = ?", Long.class, visitor.getId())).isEqualTo(1);
     }
 
     @Test

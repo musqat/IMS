@@ -5,25 +5,33 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useInvitePartner } from '@/hooks/mutations/usePartnershipMutations';
+import { useInviteCounterpartyLink } from '@/hooks/mutations/useCounterpartyMutations';
 import { getApiError } from '@/lib/api/client';
+import type { CounterpartyResponse } from '@/lib/types';
 import { toast } from 'sonner';
 import { Copy, Check } from 'lucide-react';
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** 있으면 등록만 상태인 그 줄을 계정에 연결하는 초대 */
+  partner?: CounterpartyResponse;
 }
 
-export function InviteDialog({ open, onClose }: Props) {
+export function InviteDialog({ open, onClose, partner }: Props) {
   const [companyCode, setCompanyCode] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const { mutateAsync, isPending } = useInvitePartner();
+  const invite = useInvitePartner();
+  const inviteLink = useInviteCounterpartyLink();
+  const isPending = invite.isPending || inviteLink.isPending;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { inviteToken } = await mutateAsync(companyCode);
+      const { inviteToken } = partner
+        ? await inviteLink.mutateAsync({ counterpartyId: partner.id, companyCode })
+        : await invite.mutateAsync(companyCode);
       setToken(inviteToken);
     } catch (error) {
       toast.error(getApiError(error, '초대 생성에 실패했습니다.'));
@@ -48,7 +56,7 @@ export function InviteDialog({ open, onClose }: Props) {
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>파트너 초대</DialogTitle>
+          <DialogTitle>{partner ? `${partner.name} 연결 초대` : '파트너 초대'}</DialogTitle>
         </DialogHeader>
         {!token ? (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -60,6 +68,11 @@ export function InviteDialog({ open, onClose }: Props) {
                 onChange={(e) => setCompanyCode(e.target.value)}
                 placeholder="회사 코드 입력"
               />
+              {partner && (
+                <p className="text-xs text-stone-500">
+                  상대가 수락하면 이 줄이 연결됨으로 바뀝니다. 이름과 지난 입출고 이력은 그대로입니다.
+                </p>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={handleClose}>취소</Button>

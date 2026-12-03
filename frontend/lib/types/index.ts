@@ -54,6 +54,16 @@ export interface PartnershipResponse {
   inviteExpiresAt: string | null;
 }
 
+/** 파트너 목록의 한 줄. 연결됨이 아니면 회사 정보와 파트너십 ID는 null */
+export interface CounterpartyResponse {
+  id: number;
+  name: string;
+  linked: boolean;
+  linkedCompanyName: string | null;
+  linkedCompanyCode: string | null;
+  partnershipId: number | null;
+}
+
 export interface WarehouseResponse {
   id: number;
   name: string;

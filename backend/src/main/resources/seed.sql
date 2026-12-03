@@ -52,6 +52,17 @@ INSERT INTO partnerships (main_id, sub_id, status, invite_token, alias, created_
 ((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='D'), 'PENDING',  gen_random_uuid()::text, NULL,             NOW() - INTERVAL '5 day',  NULL);
 
 -- -----------------------------------------------------------------------------
+-- Counterparty — 회사별 파트너 목록. 이름은 그 회사가 상대를 부르는 이름
+-- -----------------------------------------------------------------------------
+INSERT INTO counterparties (owner_id, name, linked_user_id, created_at, updated_at) VALUES
+((SELECT id FROM seed_ref WHERE k='A'), '비전전자',           (SELECT id FROM seed_ref WHERE k='B'), NOW() - INTERVAL '91 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='A'), '씨메카닉스',         (SELECT id FROM seed_ref WHERE k='C'), NOW() - INTERVAL '91 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='A'), '이스마트코리아(주)', (SELECT id FROM seed_ref WHERE k='E'), NOW() - INTERVAL '94 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='B'), '아이테크조립(주)',   (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '91 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='C'), '아이테크조립(주)',   (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '91 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='E'), 'A(조립파트너)',      (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '94 day', NOW());
+
+-- -----------------------------------------------------------------------------
 -- Warehouse
 -- -----------------------------------------------------------------------------
 INSERT INTO warehouses (owner_id, name, location, created_at, updated_at) VALUES
@@ -742,6 +753,7 @@ INSERT INTO settlements (production_record_id, result, anomaly_detail, memo, set
 SELECT '=== Seed 완료 (v4) ===' AS status;
 SELECT '사용자'    AS entity, COUNT(*) AS cnt FROM users
 UNION ALL SELECT '파트너십',   COUNT(*) FROM partnerships
+UNION ALL SELECT '파트너목록', COUNT(*) FROM counterparties
 UNION ALL SELECT '창고',       COUNT(*) FROM warehouses
 UNION ALL SELECT '창고공유',   COUNT(*) FROM warehouse_shares
 UNION ALL SELECT '품목',       COUNT(*) FROM items
