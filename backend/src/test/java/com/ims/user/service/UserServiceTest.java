@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -23,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -324,9 +326,13 @@ class UserServiceTest {
         given(passwordEncoder.matches("newPw", "encodedOld")).willReturn(false);
         given(passwordEncoder.encode("newPw")).willReturn("encodedNew");
         given(redisTemplate.opsForValue()).willReturn(valueOps);
+        given(redisTemplate.scan(any(ScanOptions.class)))
+                .willAnswer(i -> FakeCursor.of(List.of("refresh:1:s1", "refresh:1:s2")));
 
         // when & then
         assertThatNoException().isThrownBy(() -> userService.updatePassword(1L, "oldPw", "newPw"));
+        then(redisTemplate).should().delete(Set.of("refresh:1:s1", "refresh:1:s2"));
+        then(redisTemplate).should(never()).keys(anyString());
     }
 
     @Test
@@ -339,7 +345,7 @@ class UserServiceTest {
         given(passwordEncoder.matches("oldPw", "encodedOld")).willReturn(true);
         given(passwordEncoder.matches("newPw", "encodedOld")).willReturn(false);
         given(passwordEncoder.encode("newPw")).willReturn("encodedNew");
-        given(redisTemplate.keys(anyString())).willThrow(new RedisConnectionFailureException("down"));
+        given(redisTemplate.scan(any(ScanOptions.class))).willThrow(new RedisConnectionFailureException("down"));
 
         // when & then
         assertThatThrownBy(() -> userService.updatePassword(1L, "oldPw", "newPw"))

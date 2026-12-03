@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -82,9 +83,9 @@ class UserSessionTest {
                         i.getArgument(4), i.getArgument(5)));
         given(valueOps.get(any())).willAnswer(i -> redis.get(i.<String>getArgument(0)));
         given(redisTemplate.delete(anyString())).willAnswer(i -> redis.remove(i.<String>getArgument(0)) != null);
-        given(redisTemplate.keys(anyString())).willAnswer(i -> {
-            String prefix = i.<String>getArgument(0).replace("*", "");
-            return redis.keySet().stream().filter(k -> k.startsWith(prefix)).collect(Collectors.toSet());
+        given(redisTemplate.scan(any(ScanOptions.class))).willAnswer(i -> {
+            String prefix = i.<ScanOptions>getArgument(0).getPattern().replace("*", "");
+            return FakeCursor.of(redis.keySet().stream().filter(k -> k.startsWith(prefix)).collect(Collectors.toSet()));
         });
         given(redisTemplate.delete(anyCollection())).willAnswer(i -> {
             Collection<String> keys = i.getArgument(0);

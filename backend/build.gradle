@@ -73,6 +73,7 @@ tasks.register('concurrencyTestPg', Test) {
 		includeTestsMatching '*SettlementLockOrderTest*'
 		includeTestsMatching '*DemoSeederTest*'
 		includeTestsMatching '*RefreshRotationRaceTest*'
+		includeTestsMatching '*SessionRevokeRedisTest*'
 	}
 
 	environment 'TEST_REDIS_PORT', '6390'
