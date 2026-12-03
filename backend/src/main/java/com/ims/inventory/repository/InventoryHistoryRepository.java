@@ -23,6 +23,9 @@ public interface InventoryHistoryRepository extends JpaRepository<InventoryHisto
             LocalDateTime to
     );
 
+    /** 파트너 삭제 전 참조 확인 */
+    boolean existsByCounterpartyId(Long counterpartyId);
+
     /** 창고에 이 메모의 이력이 기준 시각 이후 있는지 */
     boolean existsByInventory_WarehouseIdAndMemoAndCreatedAtGreaterThanEqual(
             Long warehouseId, String memo, LocalDateTime from);

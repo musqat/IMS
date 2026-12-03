@@ -5,6 +5,7 @@ import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.inventory.repository.InventoryHistoryRepository;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.entity.Partnership;
@@ -34,6 +35,7 @@ public class CounterpartyService {
     private final PartnershipRepository partnershipRepository;
     private final UserRepository userRepository;
     private final PartnershipService partnershipService;
+    private final InventoryHistoryRepository inventoryHistoryRepository;
 
     /** 내 목록. 연결 회사와 수락된 파트너십이 함께 있는 줄만 연결됨 */
     public List<CounterpartyResponse> getList(Long ownerId) {
@@ -70,12 +72,15 @@ public class CounterpartyService {
         return toResponse(counterparty, acceptedPartnershipIds(ownerId));
     }
 
-    /** 삭제. 연결됨 상태면 거부 */
+    /** 삭제. 연결됨 상태이거나 입출고 이력이 참조하면 거부 */
     @Transactional
     public void delete(Long ownerId, Long counterpartyId) {
         Counterparty counterparty = getOwned(ownerId, counterpartyId);
         if (isLinked(counterparty, acceptedPartnershipIds(ownerId))) {
             throw new ImsException(ErrorCode.COUNTERPARTY_LINKED);
+        }
+        if (inventoryHistoryRepository.existsByCounterpartyId(counterpartyId)) {
+            throw new ImsException(ErrorCode.COUNTERPARTY_IN_USE);
         }
         counterpartyRepository.delete(counterparty);
     }

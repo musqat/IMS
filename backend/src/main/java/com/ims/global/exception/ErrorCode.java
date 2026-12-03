@@ -42,6 +42,8 @@ public enum ErrorCode {
     COUNTERPARTY_LINKED(HttpStatus.CONFLICT, "연결된 파트너는 삭제할 수 없습니다. 먼저 파트너십을 해제하세요."),
     COUNTERPARTY_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 연결된 파트너입니다."),
     COUNTERPARTY_COMPANY_TAKEN(HttpStatus.CONFLICT, "이미 다른 파트너 항목에 연결된 회사입니다."),
+    COUNTERPARTY_IN_USE(HttpStatus.CONFLICT, "입출고 이력이 있는 파트너는 삭제할 수 없습니다."),
+    INVALID_COUNTERPARTY_CHOICE(HttpStatus.BAD_REQUEST, "입고처 · 출고처는 목록에서 고르거나 새 이름을 적는 것 중 하나만 할 수 있습니다."),
 
     // warehouse
     WAREHOUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 창고입니다."),

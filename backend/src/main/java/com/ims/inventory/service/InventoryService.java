@@ -1,5 +1,7 @@
 package com.ims.inventory.service;
 
+import com.ims.counterparty.entity.Counterparty;
+import com.ims.counterparty.service.CounterpartyResolver;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.DomainValidator;
@@ -59,6 +61,7 @@ public class InventoryService {
     private final DomainValidator domainValidator;
     private final InventoryHistoryWriter inventoryHistoryWriter;
     private final ItemRepository itemRepository;
+    private final CounterpartyResolver counterpartyResolver;
 
     /**
      * 재고 항목 등록 (창고 + 품목 조합 최초 1회)
@@ -87,28 +90,32 @@ public class InventoryService {
     /**
      * 입고
      * - 쓰기 권한 검증(소유자 또는 FULL 공유) 후 quantity 증가
-     * - History(IN, delta=+qty) 기록
+     * - History(IN, delta=+qty) 기록. 입고처는 창고 소유자의 파트너 목록 기준
      */
     @Transactional
     public InventoryResponse adjustIn(Long userId, Long warehouseId, Long itemId, InboundRequest request) {
         warehouseShareService.checkFullAccess(userId, warehouseId);
         Inventory inventory = getInventoryForUpdate(warehouseId, itemId);
+        Counterparty counterparty = counterpartyResolver.resolve(
+                inventory.getWarehouse(), request.counterpartyId(), request.counterpartyName());
         inventory.add(request.quantity());
-        inventoryHistoryWriter.save(inventory, InventoryHistoryType.IN, +request.quantity(), request.memo());
+        inventoryHistoryWriter.save(inventory, InventoryHistoryType.IN, +request.quantity(), request.memo(), counterparty);
         return InventoryResponse.from(inventory);
     }
 
     /**
      * 출고
      * - 쓰기 권한 검증(소유자 또는 FULL 공유) 후 quantity 차감 (재고 부족 시 예외)
-     * - History(OUT, delta=-qty) 기록
+     * - History(OUT, delta=-qty) 기록. 출고처는 창고 소유자의 파트너 목록 기준
      */
     @Transactional
     public InventoryResponse adjustOut(Long userId, Long warehouseId, Long itemId, OutboundRequest request) {
         warehouseShareService.checkFullAccess(userId, warehouseId);
         Inventory inventory = getInventoryForUpdate(warehouseId, itemId);
+        Counterparty counterparty = counterpartyResolver.resolve(
+                inventory.getWarehouse(), request.counterpartyId(), request.counterpartyName());
         inventory.deduct(request.quantity());
-        inventoryHistoryWriter.save(inventory, InventoryHistoryType.OUT, -request.quantity(), request.memo());
+        inventoryHistoryWriter.save(inventory, InventoryHistoryType.OUT, -request.quantity(), request.memo(), counterparty);
         return InventoryResponse.from(inventory);
     }
 

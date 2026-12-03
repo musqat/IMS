@@ -5,6 +5,7 @@ import com.ims.counterparty.entity.Counterparty;
 import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
+import com.ims.inventory.repository.InventoryHistoryRepository;
 import com.ims.partnership.dto.request.InviteRequest;
 import com.ims.partnership.dto.response.InviteResponse;
 import com.ims.partnership.entity.Partnership;
@@ -48,6 +49,9 @@ class CounterpartyServiceTest {
 
     @Mock
     private PartnershipService partnershipService;
+
+    @Mock
+    private InventoryHistoryRepository inventoryHistoryRepository;
 
     private User owner;
     private User partner;
@@ -350,5 +354,20 @@ class CounterpartyServiceTest {
         assertThatThrownBy(() -> counterpartyService.inviteLink(1L, 99L, "2000000001"))
                 .isInstanceOf(ImsException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("삭제 실패 - 입출고 이력이 참조하는 줄")
+    void delete_inUse() {
+        // given
+        given(counterpartyRepository.findByIdAndOwnerId(11L, 1L)).willReturn(Optional.of(row(11L, "소매 채널", null)));
+        givenAcceptedPartnerships(List.of(), List.of());
+        given(inventoryHistoryRepository.existsByCounterpartyId(11L)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> counterpartyService.delete(1L, 11L))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_IN_USE);
+        then(counterpartyRepository).should(never()).delete(any());
     }
 }

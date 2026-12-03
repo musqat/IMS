@@ -1,5 +1,7 @@
 package com.ims.inventory.service;
 
+import com.ims.counterparty.entity.Counterparty;
+import com.ims.counterparty.service.CounterpartyResolver;
 import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.support.DomainValidator;
@@ -67,6 +69,8 @@ class InventoryServiceTest {
     private BomService bomService;
     @Mock
     private ItemRepository itemRepository;
+    @Mock
+    private CounterpartyResolver counterpartyResolver;
 
     private User owner;
     private Warehouse warehouse;
@@ -174,7 +178,7 @@ class InventoryServiceTest {
 
         // then
         assertThat(inventory.getQuantity()).isEqualTo(80);
-        then(inventoryHistoryWriter).should().save(eq(inventory), eq(InventoryHistoryType.IN), eq(30), any());
+        then(inventoryHistoryWriter).should().save(eq(inventory), eq(InventoryHistoryType.IN), eq(30), any(), isNull());
     }
 
     @Test
@@ -189,7 +193,7 @@ class InventoryServiceTest {
 
         // then
         assertThat(inventory.getQuantity()).isEqualTo(30);
-        then(inventoryHistoryWriter).should().save(eq(inventory), eq(InventoryHistoryType.OUT), eq(-20), any());
+        then(inventoryHistoryWriter).should().save(eq(inventory), eq(InventoryHistoryType.OUT), eq(-20), any(), isNull());
     }
 
     @Test
@@ -857,5 +861,65 @@ class InventoryServiceTest {
                 .type(type)
                 .delta(delta)
                 .build();
+    }
+
+    @Test
+    @DisplayName("출고 - 고른 출고처를 이력에 기록")
+    void adjustOut_withCounterpartyId_recordsCounterparty() {
+        // given
+        Counterparty counterparty = Counterparty.builder().id(7L).owner(owner).name("소매 채널").build();
+        given(inventoryRepository.findByWarehouseIdAndItemIdForUpdate(warehouse.getId(), itemBike.getId())).willReturn(Optional.of(inventory));
+        given(counterpartyResolver.resolve(warehouse, 7L, null)).willReturn(counterparty);
+
+        // when
+        inventoryService.adjustOut(owner.getId(), warehouse.getId(), itemBike.getId(), new OutboundRequest(20, "납품", 7L, null));
+
+        // then
+        then(inventoryHistoryWriter).should().save(inventory, InventoryHistoryType.OUT, -20, "납품", counterparty);
+    }
+
+    @Test
+    @DisplayName("입고 - 새 이름으로 적은 입고처를 이력에 기록")
+    void adjustIn_withCounterpartyName_recordsCounterparty() {
+        // given
+        Counterparty counterparty = Counterparty.builder().id(8L).owner(owner).name("비전전자").build();
+        given(inventoryRepository.findByWarehouseIdAndItemIdForUpdate(warehouse.getId(), itemBike.getId())).willReturn(Optional.of(inventory));
+        given(counterpartyResolver.resolve(warehouse, null, "비전전자")).willReturn(counterparty);
+
+        // when
+        inventoryService.adjustIn(owner.getId(), warehouse.getId(), itemBike.getId(), new InboundRequest(30, null, null, "비전전자"));
+
+        // then
+        then(inventoryHistoryWriter).should().save(inventory, InventoryHistoryType.IN, 30, null, counterparty);
+    }
+
+    @Test
+    @DisplayName("출고 실패 - 출고처가 잘못되면 재고도 이력도 그대로")
+    void adjustOut_invalidCounterparty_noChange() {
+        // given
+        given(inventoryRepository.findByWarehouseIdAndItemIdForUpdate(warehouse.getId(), itemBike.getId())).willReturn(Optional.of(inventory));
+        given(counterpartyResolver.resolve(warehouse, 99L, null))
+                .willThrow(new ImsException(ErrorCode.COUNTERPARTY_NOT_FOUND));
+
+        // when & then
+        assertThatThrownBy(() -> inventoryService.adjustOut(owner.getId(), warehouse.getId(), itemBike.getId(),
+                new OutboundRequest(20, null, 99L, null)))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.COUNTERPARTY_NOT_FOUND);
+        assertThat(inventory.getQuantity()).isEqualTo(50);
+        then(inventoryHistoryWriter).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("실사 보정 - 상대를 찾지 않음")
+    void adjust_neverResolvesCounterparty() {
+        // given
+        given(inventoryRepository.findByWarehouseIdAndItemIdForUpdate(warehouse.getId(), itemBike.getId())).willReturn(Optional.of(inventory));
+
+        // when
+        inventoryService.adjust(owner.getId(), warehouse.getId(), itemBike.getId(), new AdjustRequest(30, "재고 실사"));
+
+        // then
+        then(counterpartyResolver).shouldHaveNoInteractions();
     }
 }
