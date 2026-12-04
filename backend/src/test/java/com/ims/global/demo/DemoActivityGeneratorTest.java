@@ -1,5 +1,6 @@
 package com.ims.global.demo;
 
+import com.ims.counterparty.repository.CounterpartyRepository;
 import com.ims.global.config.DemoSeeder;
 import com.ims.inventory.entity.Inventory;
 import com.ims.inventory.entity.InventoryHistory;
@@ -16,11 +17,13 @@ import com.ims.user.entity.User;
 import com.ims.user.repository.UserRepository;
 import com.ims.warehouse.entity.Warehouse;
 import com.ims.warehouse.repository.WarehouseRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.test.context.ActiveProfiles;
@@ -51,6 +54,8 @@ class DemoActivityGeneratorTest {
     @Autowired InventoryHistoryRepository inventoryHistoryRepository;
     @Autowired ProductionRepository productionRepository;
     @Autowired SettlementRepository settlementRepository;
+    @Autowired CounterpartyRepository counterpartyRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
 
     private static final LocalDate DAY = LocalDate.of(2026, 11, 30);
 
@@ -62,11 +67,19 @@ class DemoActivityGeneratorTest {
         settlementRepository.deleteAll();
         productionRepository.deleteAll();
         inventoryHistoryRepository.deleteAll();
+        counterpartyRepository.deleteAll();
         inventoryRepository.deleteAll();
         bomRepository.deleteAll();
         itemRepository.deleteAll();
         warehouseRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    /** 파트너 줄이 남으면 다른 테스트의 사용자 삭제가 막힘 */
+    @AfterEach
+    void tearDown() {
+        inventoryHistoryRepository.deleteAll();
+        counterpartyRepository.deleteAll();
     }
 
     /** 완성품 둘(하나는 재고 0), 안전재고 미만 부품 하나, 넉넉한 부품 하나 */
@@ -181,5 +194,30 @@ class DemoActivityGeneratorTest {
         // then
         assertThat(generated).isFalse();
         assertThat(inventoryHistoryRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("입고는 부품을 대는 파트너, 출고는 완성품을 받는 파트너를 상대로 기록")
+    void generate_recordsCounterparties() {
+        // given
+        createDemo();
+
+        // when
+        generator.generate(DAY);
+
+        // then
+        List<String> suppliers = counterpartyNames("IN");
+        List<String> customers = counterpartyNames("OUT");
+        assertThat(suppliers).isNotEmpty().allMatch(DemoActivityGenerator.SUPPLIERS::contains);
+        assertThat(customers).isNotEmpty().allMatch(DemoActivityGenerator.CUSTOMERS::contains);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM inventory_histories WHERE type IN ('IN', 'OUT') AND counterparty_id IS NULL",
+                Long.class)).isZero();
+    }
+
+    private List<String> counterpartyNames(String type) {
+        return jdbcTemplate.queryForList(
+                "SELECT c.name FROM inventory_histories h JOIN counterparties c ON c.id = h.counterparty_id WHERE h.type = ?",
+                String.class, type);
     }
 }

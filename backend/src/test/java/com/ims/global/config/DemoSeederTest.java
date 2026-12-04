@@ -47,7 +47,7 @@ class DemoSeederTest {
     }
 
     @Test
-    @DisplayName("데모 계정 없음 - 계정 다섯과 시드 적재, 메인 계정의 파트너 셋은 연결된 줄")
+    @DisplayName("데모 계정 없음 - 계정 다섯과 시드 적재, 메인 계정의 파트너 셋은 연결된 줄이고 입출고 이력에 상대가 있음")
     void seedIfNeeded_empty_appliesSeed() {
         // when
         demoSeeder.seedIfNeeded();
@@ -60,6 +60,9 @@ class DemoSeederTest {
                 "SELECT c.name FROM counterparties c JOIN users u ON u.id = c.owner_id "
                         + "WHERE u.email = 'a@ims.dev' AND c.linked_user_id IS NOT NULL ORDER BY c.name", String.class))
                 .containsExactly("비전전자", "씨메카닉스", "이스마트코리아(주)");
+        assertThat(countMainHistories("h.counterparty_id IS NOT NULL")).isPositive();
+        assertThat(countMainHistories("h.type IN ('IN', 'OUT') AND h.counterparty_id IS NULL")).isPositive();
+        assertThat(countMainHistories("h.type NOT IN ('IN', 'OUT') AND h.counterparty_id IS NOT NULL")).isZero();
     }
 
     @Test
@@ -120,9 +123,25 @@ class DemoSeederTest {
                 "SELECT COUNT(*) FROM warehouse_shares WHERE warehouse_id = ?", Long.class, visitorWarehouse.getId())).isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM counterparties c JOIN users u ON u.id = c.owner_id WHERE u.email LIKE '%@ims.dev'",
-                Long.class)).isEqualTo(6);
+                Long.class)).isEqualTo(10);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM counterparties WHERE owner_id = ?", Long.class, visitor.getId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("이력에 상대 파트너가 없는 옛 시드 - 날짜가 새것이어도 다시 적재")
+    void seedIfNeeded_noCounterparties_replaces() {
+        // given
+        demoSeeder.seedIfNeeded();
+        Long oldWarehouseId = mainWarehouseId();
+        jdbcTemplate.update("UPDATE inventory_histories SET counterparty_id = NULL");
+
+        // when
+        demoSeeder.seedIfNeeded();
+
+        // then
+        assertThat(mainWarehouseId()).isNotEqualTo(oldWarehouseId);
+        assertThat(countMainHistories("h.counterparty_id IS NOT NULL")).isPositive();
     }
 
     @Test
@@ -140,6 +159,13 @@ class DemoSeederTest {
         assertThat(count("production_records")).isGreaterThan(records);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM inventories WHERE quantity < 0", Long.class)).isZero();
+    }
+
+    /** 메인 데모 계정 창고의 이력 가운데 조건에 맞는 행 수 */
+    private Long countMainHistories(String condition) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM inventory_histories h "
+                + "JOIN inventories i ON i.id = h.inventory_id JOIN warehouses w ON w.id = i.warehouse_id "
+                + "JOIN users u ON u.id = w.owner_id WHERE u.email = 'a@ims.dev' AND " + condition, Long.class);
     }
 
     private Long mainWarehouseId() {
