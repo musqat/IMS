@@ -8,6 +8,7 @@ import { DateRangeFilter } from '@/components/analytics/DateRangeFilter';
 import { ProductionOutboundSection } from '@/components/analytics/ProductionOutboundSection';
 import { InventoryTrendSection } from '@/components/analytics/InventoryTrendSection';
 import { StockDepletionSection } from '@/components/analytics/StockDepletionSection';
+import { CounterpartySummarySection } from '@/components/analytics/CounterpartySummarySection';
 import { toLocalDateString, daysAgo } from '@/lib/utils/date';
 
 export default function AnalyticsPage() {
@@ -92,6 +93,9 @@ export default function AnalyticsPage() {
 
       {/* 재고 소진 예측 — 언제 보충·생산해야 하는지 */}
       <StockDepletionSection startDate={startDate} endDate={endDate} />
+
+      {/* 파트너별 입출고 — 어디서 들어오고 어디로 나가는지 */}
+      <CounterpartySummarySection startDate={startDate} endDate={endDate} />
     </div>
   );
 }

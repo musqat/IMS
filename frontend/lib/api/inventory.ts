@@ -1,6 +1,6 @@
 import { apiClient, unwrapAs } from './client';
 import { withIdempotencyKey } from './idempotency';
-import type { MovementCounterparty, InventoryResponse, InventoryHistoryResponse, InventoryExportRow, InventoryHistoryType, MaxProducibleResponse, ShortageItemResponse, StockDepletionResponse, Page } from '../types';
+import type { CounterpartySummaryRow, MovementCounterparty, InventoryResponse, InventoryHistoryResponse, InventoryExportRow, InventoryHistoryType, MaxProducibleResponse, ShortageItemResponse, StockDepletionResponse, Page } from '../types';
 
 /** 입고 · 출고 본문. 상대는 고른 줄의 ID나 새 이름 중 하나만 */
 function movementBody(quantity: number, memo?: string, counterparty?: MovementCounterparty) {
@@ -50,6 +50,11 @@ export const inventoryApi = {
   getDepletion: (warehouseId: number, from: string, to: string): Promise<StockDepletionResponse> =>
     apiClient.get(`/warehouses/${warehouseId}/inventories/depletion`, { params: { from, to } })
       .then(unwrapAs<StockDepletionResponse>()),
+
+  /** 창고의 입출고를 상대 파트너별로 합산 */
+  getCounterpartySummary: (warehouseId: number, from: string, to: string): Promise<CounterpartySummaryRow[]> =>
+    apiClient.get(`/warehouses/${warehouseId}/inventories/counterparty-summary`, { params: { from, to } })
+      .then(unwrapAs<CounterpartySummaryRow[]>()),
 
   getShortageAnalysis: (warehouseId: number): Promise<ShortageItemResponse[]> =>
     apiClient.get(`/warehouses/${warehouseId}/inventories/shortage-analysis`)

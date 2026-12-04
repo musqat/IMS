@@ -15,6 +15,8 @@ export const inventoryKeys = {
     [...inventoryKeys.all(), warehouseId, 'shortage'] as const,
   depletion: (warehouseId: number, from: string, to: string) =>
     [...inventoryKeys.all(), warehouseId, 'depletion', from, to] as const,
+  counterpartySummary: (warehouseId: number, from: string, to: string) =>
+    [...inventoryKeys.all(), warehouseId, 'counterparty-summary', from, to] as const,
 };
 
 export function useInventories(warehouseId: number, keyword?: string) {
@@ -59,6 +61,15 @@ export function useDepletion(warehouseId: number, from: string, to: string) {
   return useQuery({
     queryKey: inventoryKeys.depletion(warehouseId, from, to),
     queryFn: () => inventoryApi.getDepletion(warehouseId, from, to),
+    enabled: !!warehouseId && !!from && !!to,
+  });
+}
+
+/** 파트너별 입출고 집계 */
+export function useCounterpartySummary(warehouseId: number, from: string, to: string) {
+  return useQuery({
+    queryKey: inventoryKeys.counterpartySummary(warehouseId, from, to),
+    queryFn: () => inventoryApi.getCounterpartySummary(warehouseId, from, to),
     enabled: !!warehouseId && !!from && !!to,
   });
 }

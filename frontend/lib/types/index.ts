@@ -249,6 +249,15 @@ export interface StockDepletionRow {
   monthsRemaining: number | null;
 }
 
+/** 파트너 하나의 기간 내 입고 · 출고 합계. 상대 없이 기록한 입출고를 묶은 줄은 id · 이름이 null */
+export interface CounterpartySummaryRow {
+  counterpartyId: number | null;
+  counterpartyName: string | null;
+  inbound: number;
+  outbound: number;
+  count: number;
+}
+
 export interface StockDepletionResponse {
   warehouseId: number;
   warehouseName: string;
