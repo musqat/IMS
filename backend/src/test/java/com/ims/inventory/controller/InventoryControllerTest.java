@@ -11,6 +11,7 @@ import com.ims.inventory.dto.request.AdjustRequest;
 import com.ims.inventory.dto.request.InboundRequest;
 import com.ims.inventory.dto.request.OutboundRequest;
 import com.ims.inventory.dto.request.SafetyStockUpdateRequest;
+import com.ims.inventory.dto.response.CounterpartySummaryRow;
 import com.ims.inventory.dto.response.InventoryExportRow;
 import com.ims.inventory.dto.response.InventoryHistoryResponse;
 import com.ims.inventory.dto.response.InventoryResponse;
@@ -430,5 +431,51 @@ class InventoryControllerTest {
                         .content(objectMapper.writeValueAsString(new OutboundRequest(30, null, null, "가".repeat(101)))))
                 .andExpect(status().isBadRequest());
         then(inventoryService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("파트너별 집계 조회 성공 - 200 OK")
+    void getCounterpartySummary_success() throws Exception {
+        // given
+        given(inventoryService.getCounterpartySummary(1L, 1L, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .willReturn(List.of(
+                        new CounterpartySummaryRow(3L, "이스마트코리아(주)", 0, 120, 5),
+                        new CounterpartySummaryRow(null, null, 10, 4, 2)));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/inventories/counterparty-summary")
+                        .param("from", "2026-11-01")
+                        .param("to", "2026-11-30")
+                        .with(authentication(auth(1L))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].counterpartyName").value("이스마트코리아(주)"))
+                .andExpect(jsonPath("$.data[0].outbound").value(120))
+                .andExpect(jsonPath("$.data[1].counterpartyId").doesNotExist())
+                .andExpect(jsonPath("$.data[1].inbound").value(10));
+    }
+
+    @Test
+    @DisplayName("파트너별 집계 조회 실패 - 시작일이 종료일보다 늦으면 400")
+    void getCounterpartySummary_invalidRange() throws Exception {
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/inventories/counterparty-summary")
+                        .param("from", "2026-12-01")
+                        .param("to", "2026-11-30")
+                        .with(authentication(auth(1L))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"));
+        then(inventoryService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("파트너별 집계 조회 실패 - 1년을 넘는 기간은 400")
+    void getCounterpartySummary_rangeTooLarge() throws Exception {
+        // when & then
+        mockMvc.perform(get("/api/v1/warehouses/1/inventories/counterparty-summary")
+                        .param("from", "2025-11-01")
+                        .param("to", "2026-11-30")
+                        .with(authentication(auth(1L))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DATE_RANGE_TOO_LARGE"));
     }
 }

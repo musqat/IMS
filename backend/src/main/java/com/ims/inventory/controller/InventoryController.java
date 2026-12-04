@@ -5,6 +5,7 @@ import com.ims.global.exception.ErrorCode;
 import com.ims.global.exception.ImsException;
 import com.ims.global.idempotency.IdempotencyGuard;
 import com.ims.inventory.dto.request.InventoryCreateRequest;
+import com.ims.inventory.dto.response.CounterpartySummaryRow;
 import com.ims.inventory.dto.response.InventoryExportRow;
 import com.ims.inventory.dto.request.AdjustRequest;
 import com.ims.inventory.dto.request.InboundRequest;
@@ -129,12 +130,7 @@ public class InventoryController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal Long userId) {
-        if (from.isAfter(to)) {
-            throw new ImsException(ErrorCode.INVALID_DATE_RANGE);
-        }
-        if (from.plusYears(1).isBefore(to)) {
-            throw new ImsException(ErrorCode.DATE_RANGE_TOO_LARGE);
-        }
+        validateRange(from, to);
         return ResponseEntity.ok(ApiResponse.success(
                 inventoryService.getWarehouseHistory(userId, warehouseId, types, from, to)));
     }
@@ -164,14 +160,33 @@ public class InventoryController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal Long userId) {
 
+        validateRange(from, to);
+
+        return ResponseEntity.ok(ApiResponse.success(
+                inventoryService.getDepletionAnalysis(userId, warehouseId, from, to)));
+    }
+
+    /** 파트너별 입출고 집계 */
+    @GetMapping("/counterparty-summary")
+    public ResponseEntity<ApiResponse<List<CounterpartySummaryRow>>> getCounterpartySummary(
+            @PathVariable Long warehouseId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @AuthenticationPrincipal Long userId) {
+
+        validateRange(from, to);
+
+        return ResponseEntity.ok(ApiResponse.success(
+                inventoryService.getCounterpartySummary(userId, warehouseId, from, to)));
+    }
+
+    /** 조회 기간 검증. 시작일이 종료일 이전이고 최대 1년 */
+    private void validateRange(LocalDate from, LocalDate to) {
         if (from.isAfter(to)) {
             throw new ImsException(ErrorCode.INVALID_DATE_RANGE);
         }
         if (from.plusYears(1).isBefore(to)) {
             throw new ImsException(ErrorCode.DATE_RANGE_TOO_LARGE);
         }
-
-        return ResponseEntity.ok(ApiResponse.success(
-                inventoryService.getDepletionAnalysis(userId, warehouseId, from, to)));
     }
 }
