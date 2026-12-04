@@ -114,6 +114,10 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 ```
 
 - 한 회사가 여러 파트너를 동시에 가질 수 있습니다 (다중 Partnership)
+- 파트너 목록은 회사마다 따로 갖습니다. 계정이 없는 상대는 이름만 등록하고(등록만),
+  초대가 수락되면 같은 줄이 연결됨으로 바뀝니다
+- 입고 · 출고에는 상대 파트너를 적습니다. 창고 소유자의 목록에서 고르고, 목록에 없는 이름은 그 자리에서 등록됩니다.
+  분석 화면과 엑셀에서 파트너별 입출고를 봅니다
 - 창고 공유(WarehouseShare)는 ACCEPTED 관계인 파트너에게만 부여 가능
 - 공유 권한: `VIEW` (조회만) / `FULL` (입출고 포함)
 - 소유자는 창고의 현재 공유 목록에서 바로 회수합니다.
@@ -200,8 +204,8 @@ BOM 부품 재고는 단일 IN 쿼리로 일괄 조회하여 N+1 방지.
 
 ## 테스트 전략
 
-TDD로 개발. 총 **673개 테스트** — 백엔드 537 · 프론트 단위 117 · E2E 19.
-백엔드는 JaCoCo 기준 **라인 96.4% / 브랜치 91.1%**
+TDD로 개발. 총 **692개 테스트** — 백엔드 549 · 프론트 단위 121 · E2E 22.
+백엔드는 JaCoCo 기준 **라인 96.7% / 브랜치 92.1%**
 
 <details>
 <summary><b>레이어별 테스트 구성과 커버리지 기준</b></summary>
@@ -316,6 +320,7 @@ IMS/
 │   ├── src/main/java/com/ims/
 │   │   ├── user/            # 회사 계정 관리, JWT 인증
 │   │   ├── partnership/     # 파트너 초대 · 수락 · 관리
+│   │   ├── counterparty/    # 회사별 파트너 목록 (등록만 · 연결됨)
 │   │   ├── warehouse/       # 창고 CRUD, 공유 권한(WarehouseShare)
 │   │   ├── item/            # 품목 마스터 (PRODUCT · PART · SEMI)
 │   │   ├── inventory/       # 창고별 실시간 재고, 입출고 이력
@@ -325,7 +330,7 @@ IMS/
 │   │       ├── scheduler/   # SettlementBatchConfig, SettlementJobScheduler
 │   │       ├── config/      # RedisConfig, BatchConfig, DataInitializer
 │   │       └── exception/   # ImsException, ErrorCode, GlobalExceptionHandler
-│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (537개)
+│   └── src/test/            # 단위 · 통합 · 슬라이스 테스트 (549개)
 │
 ├── frontend/
 │   └── app/

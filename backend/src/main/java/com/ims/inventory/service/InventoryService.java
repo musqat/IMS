@@ -11,6 +11,7 @@ import com.ims.inventory.dto.request.AdjustRequest;
 import com.ims.inventory.dto.request.InboundRequest;
 import com.ims.inventory.dto.request.OutboundRequest;
 import com.ims.inventory.dto.request.SafetyStockUpdateRequest;
+import com.ims.inventory.dto.response.CounterpartySummaryRow;
 import com.ims.inventory.dto.response.InventoryExportRow;
 import com.ims.inventory.dto.response.InventoryHistoryResponse;
 import com.ims.inventory.dto.response.InventoryResponse;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -323,6 +325,24 @@ public class InventoryService {
                         from.atStartOfDay(),
                         to.plusDays(1).atStartOfDay())
                 .stream().map(InventoryExportRow::from).toList();
+    }
+
+    /**
+     * 파트너별 입출고 집계
+     * - 조회 권한 검증
+     * - 출고가 많은 순, 같으면 입고가 많은 순. 상대 없이 기록한 입출고는 맨 아래 한 줄
+     */
+    public List<CounterpartySummaryRow> getCounterpartySummary(
+            Long userId, Long warehouseId, LocalDate from, LocalDate to) {
+        warehouseShareService.checkViewAccess(userId, warehouseId);
+        return inventoryHistoryRepository
+                .summarizeByCounterparty(warehouseId, from.atStartOfDay(), to.plusDays(1).atStartOfDay())
+                .stream()
+                .sorted(Comparator
+                        .comparing((CounterpartySummaryRow row) -> row.counterpartyId() == null)
+                        .thenComparing(CounterpartySummaryRow::outbound, Comparator.reverseOrder())
+                        .thenComparing(CounterpartySummaryRow::inbound, Comparator.reverseOrder()))
+                .toList();
     }
 
     /**

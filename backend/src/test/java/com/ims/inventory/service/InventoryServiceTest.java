@@ -11,6 +11,7 @@ import com.ims.inventory.dto.request.InboundRequest;
 import com.ims.inventory.dto.request.InventoryCreateRequest;
 import com.ims.inventory.dto.request.OutboundRequest;
 import com.ims.inventory.dto.request.SafetyStockUpdateRequest;
+import com.ims.inventory.dto.response.CounterpartySummaryRow;
 import com.ims.inventory.dto.response.InventoryResponse;
 import com.ims.inventory.dto.response.MaxProducibleResponse;
 import com.ims.inventory.dto.response.ShortageItemResponse;
@@ -921,5 +922,44 @@ class InventoryServiceTest {
 
         // then
         then(counterpartyResolver).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("파트너별 집계 - 출고가 많은 순, 상대 없는 줄은 맨 아래")
+    void getCounterpartySummary_sorted() {
+        // given
+        LocalDate from = LocalDate.of(2026, 11, 1);
+        LocalDate to = LocalDate.of(2026, 11, 30);
+        CounterpartySummaryRow none = new CounterpartySummaryRow(null, null, 0, 500, 9);
+        CounterpartySummaryRow supplier = new CounterpartySummaryRow(1L, "비전전자", 300, 0, 4);
+        CounterpartySummaryRow retail = new CounterpartySummaryRow(2L, "소매 채널", 0, 40, 3);
+        CounterpartySummaryRow customer = new CounterpartySummaryRow(3L, "이스마트코리아(주)", 0, 120, 5);
+        CounterpartySummaryRow smallSupplier = new CounterpartySummaryRow(4L, "씨메카닉스", 80, 0, 2);
+        given(inventoryHistoryRepository.summarizeByCounterparty(
+                warehouse.getId(), from.atStartOfDay(), to.plusDays(1).atStartOfDay()))
+                .willReturn(List.of(none, supplier, retail, customer, smallSupplier));
+
+        // when
+        List<CounterpartySummaryRow> rows = inventoryService.getCounterpartySummary(
+                owner.getId(), warehouse.getId(), from, to);
+
+        // then
+        assertThat(rows).containsExactly(customer, retail, supplier, smallSupplier, none);
+        then(warehouseShareService).should().checkViewAccess(owner.getId(), warehouse.getId());
+    }
+
+    @Test
+    @DisplayName("파트너별 집계 실패 - 조회 권한이 없으면 집계하지 않음")
+    void getCounterpartySummary_noAccess() {
+        // given
+        given(warehouseShareService.checkViewAccess(99L, warehouse.getId()))
+                .willThrow(new ImsException(ErrorCode.WAREHOUSE_ACCESS_DENIED));
+
+        // when & then
+        assertThatThrownBy(() -> inventoryService.getCounterpartySummary(
+                99L, warehouse.getId(), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .isInstanceOf(ImsException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WAREHOUSE_ACCESS_DENIED);
+        then(inventoryHistoryRepository).shouldHaveNoInteractions();
     }
 }

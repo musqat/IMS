@@ -31,6 +31,7 @@ import java.util.Random;
 
 /**
  * 데모 계정의 하루치 거래 생성 — 부품 보충 · 완성품 출고 · 생산 등록 · 가끔 실사 보정
+ * 입고처 · 출고처는 시드의 파트너 이름을 날짜에 따라 번갈아 사용
  */
 @Slf4j
 @Component
@@ -40,6 +41,10 @@ public class DemoActivityGenerator {
     static final String MEMO = "데모 자동 거래";
     static final String WAREHOUSE_NAME = "서울 조립창고";
     static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+
+    /** 부품을 대는 파트너와 완성품을 받는 파트너. 시드의 파트너 목록 이름과 같음 */
+    static final List<String> SUPPLIERS = List.of("비전전자", "씨메카닉스");
+    static final List<String> CUSTOMERS = List.of("이스마트코리아(주)", "소매 채널", "온라인몰");
 
     private final UserRepository userRepository;
     private final WarehouseRepository warehouseRepository;
@@ -70,12 +75,12 @@ public class DemoActivityGenerator {
         List<Inventory> products = inventories.stream().filter(this::isProduct).toList();
         List<Inventory> parts = inventories.stream().filter(inv -> !isProduct(inv)).toList();
 
-        int moves = restockParts(userId, warehouse.getId(), parts, random)
-                + shipProducts(userId, warehouse.getId(), products, random)
+        int moves = restockParts(userId, warehouse.getId(), parts, random, day)
+                + shipProducts(userId, warehouse.getId(), products, random, day)
                 + adjustOnePart(userId, warehouse.getId(), parts, random);
         if (moves == 0 && !parts.isEmpty()) {
             Inventory part = parts.get(random.nextInt(parts.size()));
-            inbound(userId, warehouse.getId(), part, Math.max(1, part.getSafetyStock()));
+            inbound(userId, warehouse.getId(), part, Math.max(1, part.getSafetyStock()), pick(SUPPLIERS, day, 0));
         }
         registerProduction(userId, warehouse.getId(), products, random);
         log.info("[DemoActivity] {} 데모 거래 생성", day);
@@ -101,7 +106,7 @@ public class DemoActivityGenerator {
     }
 
     /** 안전재고 미만은 안전재고의 3배 안팎까지 채우고, 나머지는 30% 확률로 소량 보충 */
-    private int restockParts(Long userId, Long warehouseId, List<Inventory> parts, Random random) {
+    private int restockParts(Long userId, Long warehouseId, List<Inventory> parts, Random random, LocalDate day) {
         int moves = 0;
         for (Inventory part : parts) {
             int safety = part.getSafetyStock();
@@ -115,7 +120,7 @@ public class DemoActivityGenerator {
                 amount = safety / 2 + random.nextInt(safety);
             }
             if (amount > 0) {
-                inbound(userId, warehouseId, part, amount);
+                inbound(userId, warehouseId, part, amount, pick(SUPPLIERS, day, moves));
                 moves++;
             }
         }
@@ -123,15 +128,16 @@ public class DemoActivityGenerator {
     }
 
     /** 재고 있는 완성품 1~3개를 재고의 10~30%만큼 출고 */
-    private int shipProducts(Long userId, Long warehouseId, List<Inventory> products, Random random) {
+    private int shipProducts(Long userId, Long warehouseId, List<Inventory> products, Random random, LocalDate day) {
         List<Inventory> inStock = new ArrayList<>(products.stream().filter(inv -> inv.getQuantity() > 0).toList());
         Collections.shuffle(inStock, random);
         int count = Math.min(inStock.size(), 1 + random.nextInt(3));
-        for (Inventory product : inStock.subList(0, count)) {
+        for (int i = 0; i < count; i++) {
+            Inventory product = inStock.get(i);
             int percent = 10 + random.nextInt(21);
             int amount = Math.max(1, product.getQuantity() * percent / 100);
             inventoryService.adjustOut(userId, warehouseId, product.getItem().getId(),
-                    new OutboundRequest(amount, MEMO));
+                    new OutboundRequest(amount, MEMO, null, pick(CUSTOMERS, day, i)));
         }
         return count;
     }
@@ -162,7 +168,13 @@ public class DemoActivityGenerator {
         }
     }
 
-    private void inbound(Long userId, Long warehouseId, Inventory inventory, int amount) {
-        inventoryService.adjustIn(userId, warehouseId, inventory.getItem().getId(), new InboundRequest(amount, MEMO));
+    private void inbound(Long userId, Long warehouseId, Inventory inventory, int amount, String supplier) {
+        inventoryService.adjustIn(userId, warehouseId, inventory.getItem().getId(),
+                new InboundRequest(amount, MEMO, null, supplier));
+    }
+
+    /** 날짜와 그날 몇 번째 거래인지로 이름을 번갈아 고름. 거래량을 정하는 난수 순서는 그대로 */
+    private String pick(List<String> names, LocalDate day, int index) {
+        return names.get(Math.floorMod(day.toEpochDay() + index, names.size()));
     }
 }

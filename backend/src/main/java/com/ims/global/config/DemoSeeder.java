@@ -21,7 +21,7 @@ import java.sql.Connection;
 import java.util.List;
 
 /**
- * 데모 계정과 시드 데이터 적재 · 날짜가 밀린 시드 교체
+ * 데모 계정과 시드 데이터 적재 · 날짜가 밀렸거나 이력에 상대 파트너가 없는 옛 시드 교체
  */
 @Slf4j
 @Component
@@ -49,13 +49,13 @@ public class DemoSeeder {
     private final PasswordEncoder passwordEncoder;
 
     /**
-     * 데모 계정이 없으면 적재, 시드가 밀렸으면 데모 데이터를 지우고 다시 적재. 계정 행은 남겨 ID · 세션 유지
+     * 데모 계정이 없으면 적재, 시드가 밀렸거나 옛 형태면 데모 데이터를 지우고 다시 적재. 계정 행은 남겨 ID · 세션 유지
      * 데이터가 새것이어도 방문자가 바꾼 비밀번호 · 회사명은 원복
      */
     @Transactional
     public void seedIfNeeded() {
         if (userRepository.existsByEmail(MAIN_EMAIL)) {
-            if (!isStale()) {
+            if (!isStale() && hasCounterparties()) {
                 ACCOUNTS.forEach(this::restoreOrRegister);
                 log.info("[DemoSeeder] Seed data is fresh. Accounts restored.");
                 return;
@@ -89,6 +89,16 @@ public class DemoSeeder {
                         + "WHERE u.email = ?",
                 Boolean.class, STALE_AFTER_DAYS, MAIN_EMAIL);
         return Boolean.TRUE.equals(stale);
+    }
+
+    /** 메인 데모 계정 창고의 입고 · 출고 이력에 상대 파트너가 하나라도 있는지 */
+    private boolean hasCounterparties() {
+        Boolean exists = jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM inventory_histories h JOIN inventories i ON i.id = h.inventory_id "
+                        + "JOIN warehouses w ON w.id = i.warehouse_id JOIN users u ON u.id = w.owner_id "
+                        + "WHERE u.email = ? AND h.counterparty_id IS NOT NULL)",
+                Boolean.class, MAIN_EMAIL);
+        return Boolean.TRUE.equals(exists);
     }
 
     /** 현재 트랜잭션의 커넥션으로 스크립트 실행 */

@@ -52,7 +52,7 @@ INSERT INTO partnerships (main_id, sub_id, status, invite_token, created_at, acc
 ((SELECT id FROM seed_ref WHERE k='A'), (SELECT id FROM seed_ref WHERE k='D'), 'PENDING',  gen_random_uuid()::text, NOW() - INTERVAL '5 day',  NULL);
 
 -- -----------------------------------------------------------------------------
--- Counterparty — 회사별 파트너 목록. 이름은 그 회사가 상대를 부르는 이름
+-- Counterparty — 회사별 파트너 목록. 이름은 그 회사가 상대를 부르는 이름, 연결 회사가 없는 줄은 등록만
 -- -----------------------------------------------------------------------------
 INSERT INTO counterparties (owner_id, name, linked_user_id, created_at, updated_at) VALUES
 ((SELECT id FROM seed_ref WHERE k='A'), '비전전자',           (SELECT id FROM seed_ref WHERE k='B'), NOW() - INTERVAL '91 day', NOW()),
@@ -60,7 +60,11 @@ INSERT INTO counterparties (owner_id, name, linked_user_id, created_at, updated_
 ((SELECT id FROM seed_ref WHERE k='A'), '이스마트코리아(주)', (SELECT id FROM seed_ref WHERE k='E'), NOW() - INTERVAL '94 day', NOW()),
 ((SELECT id FROM seed_ref WHERE k='B'), '아이테크조립(주)',   (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '91 day', NOW()),
 ((SELECT id FROM seed_ref WHERE k='C'), '아이테크조립(주)',   (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '91 day', NOW()),
-((SELECT id FROM seed_ref WHERE k='E'), 'A(조립파트너)',      (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '94 day', NOW());
+((SELECT id FROM seed_ref WHERE k='E'), 'A(조립파트너)',      (SELECT id FROM seed_ref WHERE k='A'), NOW() - INTERVAL '94 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='A'), '소매 채널',          NULL,                                  NOW() - INTERVAL '90 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='A'), '온라인몰',           NULL,                                  NOW() - INTERVAL '90 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='E'), '소매 채널',          NULL,                                  NOW() - INTERVAL '90 day', NOW()),
+((SELECT id FROM seed_ref WHERE k='E'), '온라인몰',           NULL,                                  NOW() - INTERVAL '90 day', NOW());
 
 -- -----------------------------------------------------------------------------
 -- Warehouse
@@ -487,6 +491,26 @@ INSERT INTO inventory_histories (inventory_id, type, delta, memo, created_at) VA
 ((SELECT id FROM seed_ref WHERE k='inv_wE_f005'), 'IN',     16, 'A사 2차 납품',             NOW() - INTERVAL '36 day'),
 ((SELECT id FROM seed_ref WHERE k='inv_wE_f005'), 'OUT',   -12, '온라인몰 판매 출고',        NOW() - INTERVAL '15 day'),
 ((SELECT id FROM seed_ref WHERE k='inv_wE_f005'), 'IN',     15, 'A사 3차 납품',             NOW() - INTERVAL '2 day');
+
+-- -----------------------------------------------------------------------------
+-- 입고 · 출고 이력의 상대 파트너 — 메모의 거래 상대를 그 창고 소유자의 파트너 목록 줄로 연결
+-- 초기 입고 · 생산 완료 입고 · 긴급 출고처럼 상대가 없는 이력은 그대로 둠
+-- -----------------------------------------------------------------------------
+UPDATE inventory_histories h
+SET counterparty_id = c.id
+FROM inventories i, warehouses w, counterparties c
+WHERE h.inventory_id = i.id
+  AND i.warehouse_id = w.id
+  AND c.owner_id = w.owner_id
+  AND w.owner_id IN (SELECT id FROM seed_ref WHERE k IN ('A', 'B', 'C', 'D', 'E'))
+  AND h.type IN ('IN', 'OUT')
+  AND h.counterparty_id IS NULL
+  AND ((h.memo LIKE '이스마트 납품%'  AND c.name = '이스마트코리아(주)')
+    OR (h.memo = '소매 채널 출고'     AND c.name = '소매 채널')
+    OR (h.memo = '온라인몰 판매 출고' AND c.name = '온라인몰')
+    OR (h.memo LIKE '비전전자%'       AND c.name = '비전전자')
+    OR (h.memo LIKE '씨메카닉스%'     AND c.name = '씨메카닉스')
+    OR (h.memo LIKE 'A사 %차 납품'    AND c.name = 'A(조립파트너)'));
 
 -- -----------------------------------------------------------------------------
 -- ProductionRecord (90일치 — F001 25건 / F002 23건)
