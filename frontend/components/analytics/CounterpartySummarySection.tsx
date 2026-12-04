@@ -43,8 +43,8 @@ function SummaryRow({ row, max }: { row: CounterpartySummaryRow; max: number }) 
           {row.counterpartyName ?? NO_COUNTERPARTY}
         </span>
       </td>
-      <td className="py-2.5 px-3"><Amount value={row.inbound} max={max} barClass="bg-emerald-400" /></td>
-      <td className="py-2.5 px-3"><Amount value={row.outbound} max={max} barClass="bg-rose-400" /></td>
+      <td className="py-2.5 px-3 text-right"><Amount value={row.inbound} max={max} barClass="bg-emerald-400" /></td>
+      <td className="py-2.5 px-3 text-right"><Amount value={row.outbound} max={max} barClass="bg-rose-400" /></td>
       <td className="py-2.5 pl-3 text-right text-sm text-stone-500 tabular-nums">{row.count.toLocaleString()}</td>
     </tr>
   );
