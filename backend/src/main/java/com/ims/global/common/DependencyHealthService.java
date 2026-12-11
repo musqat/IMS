@@ -11,9 +11,6 @@ import org.springframework.stereotype.Service;
 
 /**
  * DB·Redis를 한 번씩 건드려 상태를 확인한다.
- *
- * 무료 플랜 Supabase는 활동이 없으면 프로젝트를 일시정지한다.
- * 쿼리 한 번이 활동으로 집계되므로 외부 크론이 하루 한 번 이 경로를 친다.
  */
 @Slf4j
 @Service

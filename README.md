@@ -43,7 +43,7 @@ IMS는 회사 단위 계정과 초대 기반 Partnership으로 협력사를 연�
 
 Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨어나 JVM이 기동하기까지 65~192초가 걸립니다(측정값, 편차가 큽니다).
 
-서버를 상시 깨워 두지 않습니다. 외부 스케줄러는 하루 한 번(KST 09:00) DB · Redis 상태 확인만 보냅니다. 그 밖의 시간에는 첫 방문자가 기동을 기다리고, 그동안 화면 전체에 깨우는 중 안내가 뜨며 준비되면 바로 다음 화면으로 넘어갑니다. 자정 결산과 데모 거래는 서버가 뜰 때 놓친 몫을 따라잡습니다.
+서버를 상시 깨워 두지 않습니다. 첫 방문자가 기동을 기다리고, 그동안 화면 전체에 깨우는 중 안내가 뜨며 준비되면 바로 다음 화면으로 넘어갑니다. 자정 결산과 데모 거래는 서버가 뜰 때 놓친 몫을 따라잡습니다.
 
 **공개 데모 데이터**
 
@@ -58,7 +58,7 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 ```
 브라우저 ──▶ Vercel        정적 페이지 (전 페이지 클라이언트 렌더링)
 브라우저 ──▶ Render        Spring Boot API (Singapore)
-                ├──▶ Supabase   PostgreSQL 17
+                ├──▶ Neon       PostgreSQL 17
                 └──▶ Upstash    Redis
 ```
 
@@ -67,7 +67,7 @@ Render 무료 인스턴스는 15분간 요청이 없으면 슬립됩니다. 깨�
 | 영역 | 기술 |
 |------|------|
 | Backend | Java 21, Spring Boot 3.x, Spring Security, Spring Data JPA, Spring Batch |
-| Database | PostgreSQL — 로컬 Docker 16 · Supabase 17 (배포) · Redis (Refresh Token · 로그인 시도 카운터) |
+| Database | PostgreSQL — 로컬 Docker 16 · Neon 17 (배포) · Redis (Refresh Token · 로그인 시도 카운터) |
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui |
 | Auth | JWT — Access Token (15분) + Refresh Token (2주, Redis에 기기별 저장 · 재사용 감지) · 로그인 실패 5회 시 10분 잠금 |
 | Test | JUnit 5, Mockito, @WebMvcTest, @DataJpaTest · Vitest · Playwright |
